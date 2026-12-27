@@ -4,6 +4,7 @@ name: 9ZLO
 on: push
 
 permissions:
+  actions: read
   contents: read
 
 defaults:
@@ -11,38 +12,99 @@ defaults:
     shell: bash
 
 jobs:
+  dataset:
+    name: 9ZLO from Zenodo to the cache
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: 9zlo
+          key: 9zlo-${{ hashFiles('9zlo.md5') }}
+          enableCrossOsArchive: true
+          lookup-only: true
+      - name: Make room, delete the entries of the experiments
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: repos/${{ github.repository }}/actions/caches
+        run: |
+          gh api "$R?per_page=100" --jq '.actions_caches[] | select(.key|test("^(race-|linux-only|linux-2|one-for-all|shared-2|from-main)")) | .id' | while read -r id; do gh api -X DELETE "$R/$id"; done
+      # Four at a time; a connection slower than 300 kB/s for 30 s is given up, and the next one goes on from there
+      - name: Download from Zenodo
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir 9zlo
+          cd 9zlo
+          fetch() {
+            for i in {1..30}; do
+              curl -fsSL --speed-limit 300000 --speed-time 30 -C - -o "$1" "https://zenodo.org/records/18652652/files/$1?download=1" && return
+              echo "$1: attempt $i ended with $?"; sleep 2
+            done
+            return 1
+          }
+          export -f fetch
+          start=$(date +%s)
+          awk '{print $2}' ../9zlo.md5 | tr -d '\r' | xargs -P 4 -I @ bash -c 'fetch @' | tee ../attempts.txt
+          echo "download $(($(date +%s) - start)) s, $(wc -l < ../attempts.txt) connections given up" >> ../disk.txt
+          tr -d '\r' < ../9zlo.md5 > list
+          (md5sum -c list || md5 -r *.h5 | diff - <(sed 's/  / /' list))
+          df -h . | tail -1 >> ../disk.txt
+          echo "::notice title=download::$(grep download ../disk.txt)"
+      - uses: actions/cache/save@v6
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: 9zlo
+          key: 9zlo-${{ hashFiles('9zlo.md5') }}
+          enableCrossOsArchive: true
+
   rugnux:
     name: ${{ matrix.runner }}
+    needs: dataset
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { runner: ubuntu-latest, archive: rugnux-1.0.2-linux-x86_64-cpu.tgz }
-          - { runner: ubuntu-24.04-arm, archive: rugnux-1.0.2-linux-aarch64-cuda13.tgz }
-          - { runner: windows-latest, archive: rugnux-1.0.2-win64-cpu.zip }
-          - { runner: macos-latest, archive: rugnux-1.0.2-macos-arm64-cpu.tgz }
+          - { runner: ubuntu-latest, artifact: linux, archive: tgz }
+          - { runner: ubuntu-24.04-arm, artifact: linux-aarch64, archive: tgz }
+          - { runner: windows-latest, artifact: windows, archive: zip }
+          - { runner: macos-latest, artifact: macos, archive: tgz }
     steps:
       - uses: actions/checkout@v7
       - name: Machine and program
         run: |
           df -h . | tail -1 | tee disk.txt
           (nproc || sysctl -n hw.ncpu hw.memsize; free -g | sed -n 2p; grep -m1 "model name" /proc/cpuinfo || sysctl -n machdep.cpu.brand_string) 2>/dev/null | tee -a disk.txt || true
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ matrix.artifact }}
+          path: packages
+          run-id: 52179749127
+          github-token: ${{ github.token }}
+      - name: Unpack
+        run: |
           mkdir program
           cd program
-          curl -fsSL --retry 5 -o archive https://gitea.psi.ch/mx/Jungfraujoch/releases/download/1.0.2/${{ matrix.archive }}
-          cmake -E tar xf archive
-      # Four at a time. -C -: go on where a broken download stopped
-      - name: Download from Zenodo
+          cmake -E tar xf ../packages/rugnux-*.${{ matrix.archive }}
+      - run: echo "START=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/cache/restore@v6
+        with:
+          path: 9zlo
+          key: 9zlo-${{ hashFiles('9zlo.md5') }}
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+      - name: Check the files
         run: |
-          mkdir 9zlo
+          echo "from the cache in $(($(date +%s) - START)) s" >> disk.txt
+          tr -d '\r' < 9zlo.md5 > list
           cd 9zlo
-          start=$(date +%s)
-          awk '{print $2}' ../9zlo.md5 | tr -d '\r' | xargs -P 4 -I @ curl -fsSL --retry 10 --retry-all-errors --retry-delay 60 -C - -o @ 'https://zenodo.org/records/18652652/files/@?download=1'
-          echo "download $(($(date +%s) - start)) s" >> ../disk.txt
-          tr -d '\r' < ../9zlo.md5 > list
-          (md5sum -c list || md5 -r *.h5 | diff - <(sed 's/  / /' list))
+          (md5sum -c ../list || md5 -r *.h5 | diff - <(sed 's/  / /' ../list))
           df -h . | tail -1 >> ../disk.txt
       - name: Run rugnux
         run: |
