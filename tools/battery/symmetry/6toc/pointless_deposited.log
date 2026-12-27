@@ -1,0 +1,25 @@
+Laue Group        Lklhd   NetZc  Zc+   Zc-    CC    CC-  Rmeas   R-  Delta ReindexOperator
+
+> 1  P 4/m m m  ***  0.963   9.97  9.97  0.00   1.00  0.00   0.02  0.00   0.0 [h,k,l]
+- 2      P 4/m       0.037  -6.33  3.65  9.97   1.00  1.00   0.00  0.02   0.0 [h,k,l]
+
+Spacegroup         TotProb SysAbsProb     Reindex         Conditions
+
+      P 42 2 2 ( 93)    0.817  0.849                         00l: l=2n (zone 1)
+    ..........
+       P 4 2 2 ( 89)    0.077  0.080                         
+    ..........
+      P 41 2 2 ( 91)    0.064  0.067                         00l: l=4n (zone 1)
+      P 43 2 2 ( 95)    0.064  0.067                         00l: l=4n (zone 1)
+
+Best Solution:    space group P 42 2 2
+
+   Reindex operator:                   [h,k,l]                 
+   Laue group probability:             0.963
+   Systematic absence probability:     0.849
+   Total probability:                  0.817
+   Space group confidence:             0.778
+   Laue group confidence               0.945
+
+
+The L-test suggests that the data are not twinned

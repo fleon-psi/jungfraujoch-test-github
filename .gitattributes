@@ -1,0 +1,5 @@
+*.mcs filter=lfs diff=lfs merge=lfs -text
+*.mcs.gz filter=lfs diff=lfs merge=lfs -text
+
+# Large reference datasets for the [large] Catch tests (git-LFS; may not be pulled in CI).
+tests/data/*.h5 filter=lfs diff=lfs merge=lfs -text

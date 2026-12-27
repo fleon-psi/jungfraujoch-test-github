@@ -1,0 +1,30 @@
+Qt 6
+Copyright (C) The Qt Company Ltd. and other contributors.
+https://www.qt.io/
+
+The Jungfraujoch viewer (jfjoch_viewer) uses the Qt 6 framework under the terms of the
+GNU Lesser General Public License, version 3 (LGPL-3.0). The Qt modules used are:
+Core, Gui, Widgets, Charts, Concurrent, OpenGL, OpenGLWidgets, and (on Linux) DBus.
+
+LGPL-3.0 compliance for the distributed viewer:
+
+  * Qt is used as provided by The Qt Company under the LGPL-3.0 open-source terms; no Qt
+    source code has been modified.
+  * On Windows and macOS the viewer links Qt dynamically: the Qt shared libraries are
+    deployed next to the application by windeployqt / macdeployqt, and the user may replace
+    them with a compatible build of Qt, as the LGPL requires.
+  * The Linux build links Qt 6.11.x (currently 6.11.1) statically. As LGPL-3.0 section 4(d)(0)
+    provides, the user can relink the viewer with a modified Qt: the complete source of
+    jfjoch_viewer is distributed with Jungfraujoch, and https://github.com/fleon-psi/jfjoch-build
+    (build-qt.sh) gives the full recipe that builds the static Qt, in the image the viewer is built in;
+    point it at the modified Qt and rebuild jfjoch_viewer.
+  * The corresponding source code for the exact version of Qt used can be obtained from
+    https://download.qt.io/ (the Linux build fetches
+    https://download.qt.io/official_releases/qt/6.11/6.11.1/single/qt-everywhere-src-6.11.1.tar.xz)
+    and from https://code.qt.io/. The Qt version is reported in the viewer's Help > About dialog.
+
+Full license texts:
+  * LGPL-3.0: see licenses/Qt6-LGPL-3.0.txt (verbatim GNU Lesser General Public License v3),
+    also at https://www.gnu.org/licenses/lgpl-3.0.html
+  * GPL-3.0 (the base license that LGPL-3.0 extends) is included in the top-level LICENSE
+    file of this distribution and in licenses/slsDetectorPackage-GPL-3.0.txt.

@@ -1,0 +1,4 @@
+{
+    global: jfjoch_sls_detector;
+    local: *;
+};

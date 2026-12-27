@@ -1,0 +1,747 @@
+name: Build Packages
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  prerequisites:
+    name: Prerequisites
+    runs-on: ubuntu-latest
+    container:
+      image: node:22.24.0-trixie@sha256:797b650165d4bcb42a5b09cf1322cd75269a46d9aa4c7dcfae4442f30b0380ea
+    steps:
+    - uses: actions/checkout@v7
+    - name: Tools
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        apt-get update
+        apt-get -y install python3-venv default-jre-headless python3-setuptools python3-wheel
+    - name: Build documentation
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        bash make_doc.sh
+        rm -rf public/.doctrees
+    - name: Build web frontend
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        cd frontend
+        npm ci
+        npm run build
+        npm run licenses
+        npm run redocly
+        cp -a ../public dist/docs
+    - name: Build python clients
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        bash gen_python_client.sh
+    - name: Collect
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        mkdir prerequisites
+        mv public prerequisites/docs_html
+        mv frontend/dist prerequisites/frontend_dist
+        mv dist prerequisites/python-clients
+    - uses: actions/upload-artifact@v7
+      with:
+        name: prerequisites
+        path: prerequisites/
+        retention-days: 3
+    - name: Why it failed
+      if: failure()
+      shell: bash
+      run: |
+        sleep 1
+        enc() { cut -c1-300 | sed 's/%/%25/g; s/$/%0A/' | tr -d '\r\n'; }
+        echo "::error title=end of the log::$(tail -n 40 "$RUNNER_TEMP/step.log" | enc)"
+        echo "::error title=errors::$(grep -aE 'error|Error|ERROR|FAILED|fatal|not found' "$RUNNER_TEMP/step.log" | tail -n 25 | enc)"
+        df -h . | tail -1
+  dataset:
+    name: Dataset from LFS
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+    - id: cache
+      uses: actions/cache@v6
+      with:
+        path: tests/data/*.h5
+        key: dataset-${{ hashFiles('tests/data/*.h5') }}
+    - name: Fetch from LFS
+      if: steps.cache.outputs.cache-hit != 'true'
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        git lfs pull --include 'tests/data/*.h5'
+    - uses: actions/upload-artifact@v7
+      with:
+        name: dataset
+        path: tests/data/*.h5
+        compression-level: 0
+        retention-days: 3
+    - name: Why it failed
+      if: failure()
+      shell: bash
+      run: |
+        sleep 1
+        enc() { cut -c1-300 | sed 's/%/%25/g; s/$/%0A/' | tr -d '\r\n'; }
+        echo "::error title=end of the log::$(tail -n 40 "$RUNNER_TEMP/step.log" | enc)"
+        echo "::error title=errors::$(grep -aE 'error|Error|ERROR|FAILED|fatal|not found' "$RUNNER_TEMP/step.log" | tail -n 25 | enc)"
+        df -h . | tail -1
+  linux:
+    name: build:linux-x86_64
+    needs: prerequisites
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/fleon-psi/jfjoch-build:1.2@sha256:fa6897d409d6934373445a6c6ca63953760b92645fb3bfe6e76151ec96b9e0ff
+    timeout-minutes: 170
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/download-artifact@v8
+      with:
+        name: prerequisites
+        path: build
+    - name: Web frontend
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        mv build/frontend_dist frontend/dist
+        git config --global --add safe.directory "$GITHUB_WORKSPACE"   # the checkout belongs to another user
+    - name: Install CUDA
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        docker/install-cuda.sh
+    - name: Configure
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DJFJOCH_VIEWER_BUILD=ON \
+          -DJFJOCH_INSTALL_DRIVER_SOURCE=ON -DCMAKE_BUILD_RPATH_USE_ORIGIN=ON \
+          -DCMAKE_CXX_FLAGS="-march=x86-64-v3 -flto=auto" -DCMAKE_C_FLAGS="-march=x86-64-v3 -flto=auto"
+    - name: Build
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        ninja -C build
+    - name: Portable tests
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        cd build/tests
+        ./jfjoch_test "[portable]"
+    - name: Package
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        cd build
+        cpack -G "TGZ;RPM;DEB"
+        ls -l *.tgz *.rpm *.deb
+    - name: Check the programs and the archives
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        tools/ci/check_linux_build.sh build
+    - name: Pack the test programs
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        tar czf linux-tests.tgz build/tools/jfjoch_hdf5_test \
+          build/tests/{jfjoch_test,jfjoch_hdf5_enospc_test,enospc_shim.so} build/xds-plugin/libjfjoch_xds_plugin.so* \
+          build/detector_control/libjfjoch_sls*.so \
+          tests/test_data/compression_benchmark.h5 tests/crystfel/jf4m.geom
+    - uses: actions/upload-artifact@v7
+      with:
+        name: linux
+        path: 'build/*.tgz
+
+          build/*.rpm
+
+          build/*.deb
+
+          '
+        retention-days: 3
+    - uses: actions/upload-artifact@v7
+      with:
+        name: linux-tests
+        path: linux-tests.tgz
+        retention-days: 3
+    - name: Why it failed
+      if: failure()
+      shell: bash
+      run: |
+        sleep 1
+        enc() { cut -c1-300 | sed 's/%/%25/g; s/$/%0A/' | tr -d '\r\n'; }
+        echo "::error title=end of the log::$(tail -n 40 "$RUNNER_TEMP/step.log" | enc)"
+        echo "::error title=errors::$(grep -aE 'error|Error|ERROR|FAILED|fatal|not found' "$RUNNER_TEMP/step.log" | tail -n 25 | enc)"
+        df -h . | tail -1
+  linux-nocuda:
+    name: check:linux-x86_64:nocuda
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/fleon-psi/jfjoch-build:1.2@sha256:fa6897d409d6934373445a6c6ca63953760b92645fb3bfe6e76151ec96b9e0ff
+    timeout-minutes: 170
+    steps:
+    - uses: actions/checkout@v7
+    - name: Build everything
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        git config --global --add safe.directory "$GITHUB_WORKSPACE"
+        cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DJFJOCH_USE_CUDA=OFF -DJFJOCH_VIEWER_BUILD=ON
+        ninja -C build
+    - name: Portable tests
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        cd build/tests
+        ./jfjoch_test "[portable]"
+    - name: Why it failed
+      if: failure()
+      shell: bash
+      run: |
+        sleep 1
+        enc() { cut -c1-300 | sed 's/%/%25/g; s/$/%0A/' | tr -d '\r\n'; }
+        echo "::error title=end of the log::$(tail -n 40 "$RUNNER_TEMP/step.log" | enc)"
+        echo "::error title=errors::$(grep -aE 'error|Error|ERROR|FAILED|fatal|not found' "$RUNNER_TEMP/step.log" | tail -n 25 | enc)"
+        df -h . | tail -1
+  linux-aarch64:
+    name: build:linux-aarch64:rugnux
+    needs: prerequisites
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/fleon-psi/jfjoch-build:1.2@sha256:fa6897d409d6934373445a6c6ca63953760b92645fb3bfe6e76151ec96b9e0ff
+    timeout-minutes: 170
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/download-artifact@v8
+      with:
+        name: prerequisites
+        path: build-aarch64
+    - name: Install CUDA
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        git config --global --add safe.directory "$GITHUB_WORKSPACE"
+        docker/install-cuda.sh sbsa
+    - name: Configure (cross to aarch64 SBSA)
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        cmake -G Ninja -S . -B build-aarch64 \
+          -DCMAKE_TOOLCHAIN_FILE=/opt/aarch64/toolchain.cmake \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DJFJOCH_RUGNUX_ONLY=ON \
+          -DJFJOCH_USE_CUDA=ON \
+          -DJFJOCH_CUDA_ARCHITECTURES="90;121"
+    - name: Build and package
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        cmake --build build-aarch64 --target package jfjoch_portable_test
+    - name: Verify the tarball is really aarch64
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        set -euo pipefail
+        tgz=$(ls build-aarch64/rugnux-*.tgz)
+        echo "checking $tgz"
+        rm -rf /tmp/tgzcheck && mkdir -p /tmp/tgzcheck
+        tar xf "$tgz" -C /tmp/tgzcheck
+        bin=$(find /tmp/tgzcheck -name rugnux -type f | head -1)
+        # Everything is captured to a file first and the greps read files. Piping a large
+        # producer into `grep -q` makes it die of SIGPIPE once grep exits, which `set -o pipefail`
+        # turns into a failure -- and on a negated check into a spurious PASS.
+        file "$bin" > /tmp/tc.bin
+        cat /tmp/tc.bin
+        if ! grep -q "ARM aarch64" /tmp/tc.bin; then echo "not an aarch64 binary"; exit 1; fi
+        # nothing x86 may have leaked in (an ExternalProject not told the target is the classic culprit)
+        find /tmp/tgzcheck -type f -exec file {} + > /tmp/tc.arch
+        if grep -q "x86-64" /tmp/tc.arch; then echo "an x86-64 file leaked into the tarball"; exit 1; fi
+        # both GPU targets present in the fatbin: sm_90 = GH200, sm_121 = GB10
+        cuobjdump --list-elf "$bin" > /tmp/tc.elf
+        for arch in sm_90 sm_121; do
+          if ! grep -q "$arch" /tmp/tc.elf; then echo "fatbin is missing $arch"; exit 1; fi
+        done
+        echo "aarch64, self-contained, both GPU targets present"
+    - name: Pack the test program
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        tar czf linux-aarch64-tests.tgz build-aarch64/tests/jfjoch_portable_test tests/test_data/compression_benchmark.h5 tests/crystfel/jf4m.geom
+    - uses: actions/upload-artifact@v7
+      with:
+        name: linux-aarch64
+        path: build-aarch64/rugnux-*.tgz
+        retention-days: 3
+    - uses: actions/upload-artifact@v7
+      with:
+        name: linux-aarch64-tests
+        path: linux-aarch64-tests.tgz
+        retention-days: 3
+    - name: Why it failed
+      if: failure()
+      shell: bash
+      run: |
+        sleep 1
+        enc() { cut -c1-300 | sed 's/%/%25/g; s/$/%0A/' | tr -d '\r\n'; }
+        echo "::error title=end of the log::$(tail -n 40 "$RUNNER_TEMP/step.log" | enc)"
+        echo "::error title=errors::$(grep -aE 'error|Error|ERROR|FAILED|fatal|not found' "$RUNNER_TEMP/step.log" | tail -n 25 | enc)"
+        df -h . | tail -1
+  windows:
+    name: build:windows-x86_64
+    needs: prerequisites
+    runs-on: windows-latest
+    timeout-minutes: 170
+    steps:
+    - uses: actions/checkout@v7
+    - name: Fetch CUDA, Qt and NSIS
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        cmake -DDEST=ci-tools -P docker/windows-tools.cmake
+    - name: Environment of the build
+      shell: pwsh
+      run: |
+        $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+        $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+        if (-not $vs) { throw 'Visual Studio with C++ not found' }
+        @(
+          "@call `"$vs\VC\Auxiliary\Build\vcvars64.bat`" -vcvars_ver=14.44"
+          "@set `"CUDA_PATH=$PWD\ci-tools\cuda`""
+          "@set `"PATH=$PWD\ci-tools\nsis;$PWD\ci-tools\qt\bin;%PATH%`""
+        ) | Set-Content -Encoding ascii ci-tools\env.cmd
+        Get-Content ci-tools\env.cmd
+    - name: Configure
+      shell: cmd
+      run: |
+        call ci-tools\env.cmd
+        cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DJFJOCH_USE_CUDA=ON -DCMAKE_CXX_FLAGS="/arch:AVX" -DCMAKE_C_FLAGS="/arch:AVX" -DCMAKE_PREFIX_PATH="%CD:\=/%/ci-tools/qt" >> "%RUNNER_TEMP%\step.log" 2>&1 || exit /b 1
+        findstr /R "^_jfjoch_nvcc:.*ci-tools.*nvcc" build\CMakeCache.txt
+    - name: Build
+      shell: cmd
+      run: |
+        call ci-tools\env.cmd
+        cmake --build build >> "%RUNNER_TEMP%\step.log" 2>&1 || exit /b 1
+    - name: Portable tests
+      shell: cmd
+      run: |
+        call ci-tools\env.cmd
+        cmake --build build --target jfjoch_portable_test >> "%RUNNER_TEMP%\step.log" 2>&1 || exit /b 1
+        cd build\tests
+        jfjoch_portable_test.exe "[portable]" >> "%RUNNER_TEMP%\step.log" 2>&1 || exit /b 1
+    - uses: actions/download-artifact@v8
+      with:
+        name: prerequisites
+        path: build
+    - name: Package
+      shell: cmd
+      run: |
+        call ci-tools\env.cmd
+        cmake --build build --target package >> "%RUNNER_TEMP%\step.log" 2>&1 || exit /b 1
+        dir build\*.exe build\*.zip
+    - name: Verify the rugnux zip
+      shell: powershell
+      run: |
+        # rugnux.exe and no viewer.
+        $zip = Get-ChildItem -Path build -Filter 'rugnux-*-win64-*.zip'
+        if ($zip.Count -ne 1) { throw 'Expected one rugnux zip in build/' }
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $names = [System.IO.Compression.ZipFile]::OpenRead($zip[0].FullName).Entries | ForEach-Object { $_.FullName }
+        $names
+        if (-not ($names -match 'rugnux\.exe$')) { throw 'rugnux.exe missing from the zip' }
+        if ($names -match 'jfjoch_viewer\.exe$') { throw 'the viewer is in the rugnux zip' }
+    - uses: actions/upload-artifact@v7
+      with:
+        name: windows
+        path: 'build/jfjoch-viewer-*.exe
+
+          build/rugnux-*.zip
+
+          '
+        retention-days: 3
+    - name: Why it failed
+      if: failure()
+      shell: bash
+      run: |
+        sleep 1
+        enc() { cut -c1-300 | sed 's/%/%25/g; s/$/%0A/' | tr -d '\r\n'; }
+        echo "::error title=end of the log::$(tail -n 40 "$RUNNER_TEMP/step.log" | enc)"
+        echo "::error title=errors::$(grep -aE 'error|Error|ERROR|FAILED|fatal|not found' "$RUNNER_TEMP/step.log" | tail -n 25 | enc)"
+        df -h . | tail -1
+  macos:
+    name: build:macos-arm64
+    needs: prerequisites
+    runs-on: macos-latest
+    timeout-minutes: 170
+    steps:
+    - uses: actions/checkout@v7
+    - name: Fetch CMake and Qt
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        docker/macos-tools.sh ci-tools
+        echo "$PWD/ci-tools/CMake.app/Contents/bin" >> "$GITHUB_PATH"
+    - name: Configure
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DJFJOCH_USE_CUDA=OFF -DCMAKE_PREFIX_PATH="$PWD/ci-tools/qt"
+    - name: Portable tests
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        cmake --build build --target jfjoch_portable_test -j "$(sysctl -n hw.ncpu)"
+        cd build/tests
+        ./jfjoch_portable_test "[portable]~[Metal]"
+    - name: Metal engines are bit-identical to the CPU engines
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        cd build/tests
+        ./jfjoch_portable_test "[Metal]"
+    - uses: actions/download-artifact@v8
+      with:
+        name: prerequisites
+        path: build
+    - name: Build viewer DMG and rugnux tgz
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        cmake --build build -j "$(sysctl -n hw.ncpu)"
+        cd build
+        cpack
+        ls -l *.dmg *.tgz
+    - uses: actions/upload-artifact@v7
+      with:
+        name: macos
+        path: 'build/jfjoch-viewer-*.dmg
+
+          build/rugnux-*.tgz
+
+          '
+        retention-days: 3
+    - name: Why it failed
+      if: failure()
+      shell: bash
+      run: |
+        sleep 1
+        enc() { cut -c1-300 | sed 's/%/%25/g; s/$/%0A/' | tr -d '\r\n'; }
+        echo "::error title=end of the log::$(tail -n 40 "$RUNNER_TEMP/step.log" | enc)"
+        echo "::error title=errors::$(grep -aE 'error|Error|ERROR|FAILED|fatal|not found' "$RUNNER_TEMP/step.log" | tail -n 25 | enc)"
+        df -h . | tail -1
+  install:
+    name: test:install:${{ matrix.image }}
+    needs: linux
+    runs-on: ubuntu-latest
+    container:
+      image: ${{ matrix.image }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+        - rockylinux/rockylinux:9
+        - ubuntu:22.04
+    steps:
+    - uses: actions/download-artifact@v8
+      with:
+        name: linux
+        path: packages
+    - uses: actions/download-artifact@v8
+      with:
+        name: linux-tests
+    - name: Install
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        rm packages/jfjoch-driver-dkms*
+        if command -v apt-get; then
+          apt-get update
+          apt-get -y install --no-install-recommends ./packages/*.deb xvfb xauth
+        else
+          dnf -y install ./packages/*.rpm xorg-x11-server-Xvfb
+        fi
+        [ -s /usr/share/jfjoch/frontend/index.html ]
+    - name: Start the programs
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        # Without arguments they print their usage or an error. 127: a library is missing, 13x: a signal
+        for program in jfjoch_broker jfjoch_writer rugnux; do
+          rc=0; timeout 20 $program || rc=$?
+          case $rc in 124|126|127|13?) echo "$program does not start (exit $rc)"; exit 1;; esac
+        done
+        # 124: still running when the time was up
+        rc=0; xvfb-run -a timeout 20 jfjoch_viewer || rc=$?
+        [ $rc -eq 124 ]
+    - name: Portable tests
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        tar xzf linux-tests.tgz
+        cd build/tests
+        ./jfjoch_test "[portable]"
+    - name: Why it failed
+      if: failure()
+      shell: bash
+      run: |
+        sleep 1
+        enc() { cut -c1-300 | sed 's/%/%25/g; s/$/%0A/' | tr -d '\r\n'; }
+        echo "::error title=end of the log::$(tail -n 40 "$RUNNER_TEMP/step.log" | enc)"
+        echo "::error title=errors::$(grep -aE 'error|Error|ERROR|FAILED|fatal|not found' "$RUNNER_TEMP/step.log" | tail -n 25 | enc)"
+        df -h . | tail -1
+  install-aarch64:
+    name: test:install:aarch64:${{ matrix.image }}
+    needs: linux-aarch64
+    runs-on: ubuntu-24.04-arm
+    container:
+      image: ${{ matrix.image }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+        - rockylinux/rockylinux:9
+        - ubuntu:22.04
+    steps:
+    - uses: actions/download-artifact@v8
+      with:
+        pattern: linux-aarch64*
+        merge-multiple: true
+    - name: Install and start rugnux
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        mkdir /opt/rugnux
+        tar xzf rugnux-*.tgz -C /opt/rugnux
+        /opt/rugnux/bin/rugnux
+    - name: Portable tests
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        tar xzf linux-aarch64-tests.tgz
+        cd build-aarch64/tests
+        ./jfjoch_portable_test "[portable]"
+    - name: Why it failed
+      if: failure()
+      shell: bash
+      run: |
+        sleep 1
+        enc() { cut -c1-300 | sed 's/%/%25/g; s/$/%0A/' | tr -d '\r\n'; }
+        echo "::error title=end of the log::$(tail -n 40 "$RUNNER_TEMP/step.log" | enc)"
+        echo "::error title=errors::$(grep -aE 'error|Error|ERROR|FAILED|fatal|not found' "$RUNNER_TEMP/step.log" | tail -n 25 | enc)"
+        df -h . | tail -1
+  dials:
+    name: test:dials
+    needs: linux
+    runs-on: ubuntu-latest
+    container:
+      image: dials/dials:3.31.0
+    timeout-minutes: 60
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/download-artifact@v8
+      with:
+        name: linux-tests
+    - name: Unpack the test programs
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        tar xzf linux-tests.tgz
+    - name: DIALS reads every file layout
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        cd "$GITHUB_WORKSPACE"
+        HDF5_TEST=$PWD/build/tools/jfjoch_hdf5_test
+        DATA=$PWD/tests/test_data/compression_benchmark.h5
+        # Unquoted on use: these are two arguments, not one.
+        CELL="space_group=P43212 unit_cell=78.551,78.551,36.914,90.000,90.000,90.000"
+
+        # dials.import before xia2.ssx, checking the image COUNT: dxtbx reports a short scan
+        # rather than failing when it cannot reach every image, and xia2.ssx still succeeds on
+        # the images it did get, so an exit code alone does not notice. Multi-file NXmxLegacy is
+        # deliberately not here: dxtbx reads only the first data file of a legacy master (it takes
+        # one dataset out of NXdata and indexes it globally), so that combination cannot pass until
+        # the limitation is fixed upstream.
+        dials_case() { # <dir> <prefix> <jfjoch_hdf5_test flags...>
+          local dir=$1 prefix=$2; shift 2
+          rm -rf "$dir"; mkdir -p "$dir"; cd "$dir"
+          "$HDF5_TEST" "$DATA" "$@" -o "$prefix"
+          dials.import "${prefix}_master.h5" | tee import.log
+          grep -q "num images: 100" import.log || { echo "DIALS did not read all 100 images"; return 1; }
+          xia2.ssx image="${prefix}_master.h5" $CELL
+        }
+        dials_legacy() { dials_case test01 legacy -n100; }
+        dials_vds()    { dials_case test02 vds    -n100 -f25 -V; }
+        # -S writes <prefix>_master.h5, not <prefix>.h5 - naming this wrong meant xia2.ssx was
+        # pointed at a file that never existed, so the integrated format went untested.
+        dials_single() { dials_case test03 single -n100 -S; }
+        # Everything above writes an UNTILTED detector, where every plausible encoding of the tilt
+        # agrees exactly - so none of it constrains the NXmx transformation chain. This does.
+        dials_tilted() {
+          rm -rf test04; mkdir -p test04; cd test04
+          "$HDF5_TEST" "$DATA" -n1 -S -o geom
+          dials.python "$GITHUB_WORKSPACE/tests/nxmx_geometry_dials_test.py" geom_master.h5
+        }
+
+        fail=0
+        summary=""
+        for t in dials_legacy dials_vds dials_single dials_tilted; do
+          echo "::group::$t"
+          # Run the subshell as a command of its own and test $? afterwards. A subshell used
+          # directly as an `if` condition has its `set -e` ignored, so the case would carry on
+          # past its first failure and report only the last command's status. `set +e`: the step
+          # itself runs with -e, which would end it at the first failed case.
+          set +e
+          ( set -e; cd "$GITHUB_WORKSPACE"; "$t" )
+          rc=$?
+          set -e
+          if [ "$rc" -eq 0 ]; then
+            summary="$summary  PASS  $t"$'\n'
+          else
+            summary="$summary  FAIL  $t (exit $rc)"$'\n'; fail=1
+          fi
+          echo "::endgroup::"
+        done
+        echo "===== DIALS tests ====="
+        printf '%s' "$summary"
+        exit "$fail"
+    - name: Why it failed
+      if: failure()
+      shell: bash
+      run: |
+        sleep 1
+        enc() { cut -c1-300 | sed 's/%/%25/g; s/$/%0A/' | tr -d '\r\n'; }
+        echo "::error title=end of the log::$(tail -n 40 "$RUNNER_TEMP/step.log" | enc)"
+        echo "::error title=errors::$(grep -aE 'error|Error|ERROR|FAILED|fatal|not found' "$RUNNER_TEMP/step.log" | tail -n 25 | enc)"
+        df -h . | tail -1
+  unit-tests:
+    name: Unit tests (${{ matrix.part }} of 4)
+    needs:
+    - linux
+    - dataset
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+        - 1
+        - 2
+        - 3
+        - 4
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/download-artifact@v8
+      with:
+        name: linux-tests
+    - uses: actions/download-artifact@v8
+      with:
+        name: dataset
+        path: tests/data
+    - name: Run unit tests
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        tar xzf linux-tests.tgz
+        cd build/tests
+        ./jfjoch_test --shard-count 4 --shard-index $((${{ matrix.part }} - 1)) -r console -r junit::out=report.xml
+    - name: Summary
+      if: always()
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        python3 tools/ci/junit_summary.py build/tests/report.xml
+    - name: HDF5 ENOSPC and writing test
+      if: always() && matrix.part == 1
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        cd build/tests
+        LD_PRELOAD=./enospc_shim.so ./jfjoch_hdf5_enospc_test HDF5File_enospc
+        LD_PRELOAD=./enospc_shim.so ./jfjoch_hdf5_enospc_test FileWriter_enospc
+        cd ../tools
+        ./jfjoch_hdf5_test ../../tests/test_data/compression_benchmark.h5
+    - name: Why it failed
+      if: failure()
+      shell: bash
+      run: |
+        sleep 1
+        enc() { cut -c1-300 | sed 's/%/%25/g; s/$/%0A/' | tr -d '\r\n'; }
+        echo "::error title=end of the log::$(tail -n 40 "$RUNNER_TEMP/step.log" | enc)"
+        echo "::error title=errors::$(grep -aE 'error|Error|ERROR|FAILED|fatal|not found' "$RUNNER_TEMP/step.log" | tail -n 25 | enc)"
+        df -h . | tail -1
+  rugnux:
+    name: rugnux:${{ matrix.artifact }}
+    needs:
+    - linux
+    - linux-aarch64
+    - windows
+    - macos
+    - dataset
+    if: ${{ !cancelled() }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - artifact: linux
+          runner: ubuntu-latest
+          archive: tgz
+        - artifact: linux-aarch64
+          runner: ubuntu-24.04-arm
+          archive: tgz
+        - artifact: macos
+          runner: macos-latest
+          archive: tgz
+        - artifact: windows
+          runner: windows-latest
+          archive: zip
+    steps:
+    - uses: actions/download-artifact@v8
+      with:
+        name: ${{ matrix.artifact }}
+        path: packages
+    - uses: actions/download-artifact@v8
+      with:
+        name: dataset
+        path: data
+    - name: Run rugnux
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        mkdir program
+        cd program
+        cmake -E tar xf ../packages/rugnux-*.${{ matrix.archive }}
+        cd ..
+        rugnux=$(find program -name rugnux -type f -o -name rugnux.exe)
+        "$rugnux" -o result data/rotation_master.h5 | tee output.txt
+    - name: Result
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        sed -n '/  Result  /,/  Wall time  /p' output.txt > result.txt
+        echo "::notice title=${{ matrix.artifact }}::$(sed 's/$/%0A/' result.txt | tr -d '\r\n')"
+        grep -E 'Space group +P 4[13] 21 2' result.txt
+    - name: Why it failed
+      if: failure()
+      shell: bash
+      run: |
+        sleep 1
+        enc() { cut -c1-300 | sed 's/%/%25/g; s/$/%0A/' | tr -d '\r\n'; }
+        echo "::error title=end of the log::$(tail -n 40 "$RUNNER_TEMP/step.log" | enc)"
+        echo "::error title=errors::$(grep -aE 'error|Error|ERROR|FAILED|fatal|not found' "$RUNNER_TEMP/step.log" | tail -n 25 | enc)"
+        df -h . | tail -1
+  publish:
+    name: Publish release
+    needs:
+    - prerequisites
+    - linux
+    - linux-nocuda
+    - linux-aarch64
+    - windows
+    - macos
+    - install
+    - install-aarch64
+    - dials
+    - unit-tests
+    - rugnux
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/download-artifact@v8
+      with:
+        path: artifacts
+        pattern: '{prerequisites,linux,linux-aarch64,windows,macos}'
+    - name: Publish
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        version=$(cat VERSION)
+        prerelease=
+        if [[ $version == 0.0.* ]]; then prerelease=--prerelease; fi
+        gh release create "$version" $prerelease --target "$GITHUB_SHA" --title "$version" --notes "" \
+          artifacts/{linux,linux-aarch64,windows,macos}/* artifacts/prerequisites/python-clients/*
+    - name: Why it failed
+      if: failure()
+      shell: bash
+      run: |
+        sleep 1
+        enc() { cut -c1-300 | sed 's/%/%25/g; s/$/%0A/' | tr -d '\r\n'; }
+        echo "::error title=end of the log::$(tail -n 40 "$RUNNER_TEMP/step.log" | enc)"
+        echo "::error title=errors::$(grep -aE 'error|Error|ERROR|FAILED|fatal|not found' "$RUNNER_TEMP/step.log" | tail -n 25 | enc)"
+        df -h . | tail -1
+'on':
+  push: null

@@ -1,0 +1,60 @@
+cff-version: 1.2.0
+message: >-
+  If you find Rugnux useful, please cite it as below. Data collected with Jungfraujoch should also
+  cite the Jungfraujoch paper listed under references (see docs/PUBLICATIONS.md).
+title: "Jungfraujoch and Rugnux"
+abstract: >-
+  Jungfraujoch is the data-acquisition and analysis system for the PSI JUNGFRAU and EIGER X-ray
+  detectors; Rugnux is its data-processing program, from diffraction images to structure.
+type: software
+authors:
+  - family-names: Leonarski
+    given-names: Filip
+    affiliation: Paul Scherrer Institute
+version: 1.0.2
+license: GPL-3.0-only
+repository-code: "https://gitea.psi.ch/mx/jungfraujoch"
+url: "https://jungfraujoch.readthedocs.io"
+preferred-citation:
+  type: article
+  title: "Rugnux: from diffraction images to structure at synchrotrons and XFELs in one program"
+  authors:
+    - family-names: Leonarski
+      given-names: Filip
+    - family-names: Wang
+      given-names: Meitian
+  journal: bioRxiv
+  year: 2026
+  doi: 10.64898/2026.10.24.761522
+references:
+  - type: article
+    title: "Jungfraujoch: hardware-accelerated data-acquisition system for kilohertz pixel-array X-ray detectors"
+    authors:
+      - family-names: Leonarski
+        given-names: Filip
+      - family-names: Brückner
+        given-names: Martin
+      - family-names: Lopez-Cuenca
+        given-names: Carlos
+      - family-names: Mozzanica
+        given-names: Aldo
+      - family-names: Stadler
+        given-names: Hans-Christian
+      - family-names: Matěj
+        given-names: Zdeněk
+      - family-names: Castellane
+        given-names: Alexandre
+      - family-names: Mesnet
+        given-names: Bruno
+      - family-names: Wojdyla
+        given-names: Justyna Aleksandra
+      - family-names: Schmitt
+        given-names: Bernd
+      - family-names: Wang
+        given-names: Meitian
+    journal: "Journal of Synchrotron Radiation"
+    volume: 30
+    start: 227
+    end: 234
+    year: 2023
+    doi: 10.1107/S1600577522010268

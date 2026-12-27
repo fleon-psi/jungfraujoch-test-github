@@ -1,0 +1,4 @@
+REMARK  Unit-cell reference for the optional CrystFEL indexing hint (see README.md).
+REMARK  Contains only the cell of the benchmark diffraction data - no model.
+CRYST1   78.903   78.903   36.941  90.00  90.00  90.00 P 43 21 2     8
+END

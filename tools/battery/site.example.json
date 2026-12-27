@@ -1,0 +1,18 @@
+{
+ "_comment": "Copy to site.json beside battery.py (not committed), or anywhere and point JFJOCH_BATTERY_SITE at it. Paths are absolute; a relative manifest resolves against tools/battery/.",
+ "runs_root": "/path/to/battery/runs",
+ "lock_file": "/path/to/battery/full_run.lock",
+ "gpulock": null,
+ "baseline": null,
+ "baseline_private": null,
+ "baseline_timing": null,
+ "pdb_cache": "/path/to/battery/pdb_cache",
+ "cod_cache": "/path/to/battery/cod_cache",
+ "shelxl": null,
+ "still": {"manifest": "still_manifest.json", "data_root": "/path/to/battery/still", "private_manifest": null,
+           "roots": {"sacla237_tr": "../cxidb/237/SACLA_raw/2022Nov", "sacla235_tr": "../cxidb/235"}},
+ "arms": {
+  "open":    {"manifest": "open.json",    "reference": "deposition", "data_root": "/path/to/battery/open"},
+  "inhouse": {"manifest": "inhouse.json", "reference": "xds",        "data_root": "/path/to/battery/inhouse"}
+ }
+}

@@ -1,0 +1,14 @@
+# Generated OpenAPI cpp-pistache-server output.
+#
+# Only model/ is compiled (into the JFJochAPI library) and tracked. The REST
+# server is hand-written on cpp-httplib (see broker/JFJochBrokerHttp.cpp), so the
+# generated Pistache server stubs below are regeneration debris: never compiled,
+# and they tend to carry a newer spec version than the committed models. Keep
+# them out of git to avoid accidentally committing mismatched artefacts.
+/api/
+/impl/
+/main-api-server.cpp
+/CMakeLists.txt
+/README.md
+/.openapi-generator/
+/.openapi-generator-ignore

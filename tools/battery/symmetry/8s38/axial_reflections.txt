@@ -1,0 +1,9 @@
+sub.mtz: IMEAN/SIGIMEAN along the axes (deposited setting); per class: count, mean, count above 3
+  h00  all: 26, 13.6, 22 | not 2n: 0 | not 3n: 17, 13.3, 15 | not 4n: 14, 12.7, 12 | not 6n: 17, 13.3, 15
+  0k0  all: 47, 14.7, 36 | not 2n: 0 | not 3n: 32, 13.9, 24 | not 4n: 24, 15.5, 18 | not 6n: 32, 13.9, 24
+  00l  all: 64, 13.0, 39 | not 2n: 0 | not 3n: 43, 13.1, 27 | not 4n: 31, 12.6, 19 | not 6n: 43, 13.1, 27
+
+deposited.mtz: F/SIGF along the axes (deposited setting); per class: count, mean, count above 3
+  h00  all: 25, 43.6, 24 | not 2n: 0 | not 3n: 17, 42.2, 16 | not 4n: 13, 41.9, 13 | not 6n: 17, 42.2, 16
+  0k0  all: 41, 39.8, 34 | not 2n: 0 | not 3n: 28, 36.9, 23 | not 4n: 22, 40.8, 17 | not 6n: 28, 36.9, 23
+  00l  all: 54, 37.5, 39 | not 2n: 0 | not 3n: 36, 38.2, 26 | not 4n: 28, 36.1, 20 | not 6n: 36, 38.2, 26
