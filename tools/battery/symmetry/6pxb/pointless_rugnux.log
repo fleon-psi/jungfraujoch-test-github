@@ -1,0 +1,37 @@
+Laue Group        Lklhd   NetZc  Zc+   Zc-    CC    CC-  Rmeas   R-  Delta ReindexOperator
+
+= 1   P -3 1 m  ***  0.998   6.08  8.95  2.87   0.90  0.29   0.15  0.75   0.0 [h,k,l]
+  2  C 1 2/m 1       0.001   3.86  9.00  5.14   0.90  0.51   0.13  0.49   0.0 [h,h+2k,l]
+  3  C 1 2/m 1       0.000   3.75  8.92  5.17   0.89  0.52   0.15  0.49   0.0 [-k,2h+k,l]
+  4       P -3       0.000   3.77  8.91  5.14   0.89  0.51   0.15  0.49   0.0 [h,k,l]
+  5  C 1 2/m 1       0.000   3.72  8.90  5.18   0.89  0.52   0.15  0.49   0.0 [-h-k,h-k,l]
+  6       P -1       0.000   3.33  8.91  5.58   0.89  0.56   0.14  0.45   0.0 [-h,-k,l]
+  7    C m m m       0.000   0.01  5.92  5.91   0.59  0.59   0.41  0.41   0.0 [h,h+2k,l]
+  8  C 1 2/m 1       0.000   0.07  5.97  5.90   0.60  0.59   0.40  0.42   0.0 [-2h-k,-k,l]
+  9  P 1 2/m 1       0.000  -0.06  5.87  5.93   0.59  0.59   0.41  0.41   0.0 [k,l,h]
+ 10  C 1 2/m 1       0.000   0.05  5.96  5.90   0.60  0.59   0.40  0.42   0.0 [h-k,h+k,l]
+ 11  C 1 2/m 1       0.000  -0.02  5.90  5.92   0.59  0.59   0.40  0.41   0.0 [-h-2k,h,l]
+ 12    C m m m       0.000  -0.03  5.89  5.93   0.59  0.59   0.42  0.41   0.0 [-k,2h+k,l]
+ 13      P 6/m       0.000  -0.06  5.88  5.94   0.59  0.59   0.41  0.42   0.0 [h,k,l]
+ 14    C m m m       0.000  -0.07  5.87  5.94   0.59  0.59   0.42  0.41   0.0 [h+k,-h+k,l]
+ 15  P 6/m m m       0.000   5.91  5.91  0.00   0.59  0.00   0.41  0.00   0.0 [h,k,l]
+ 16   P -3 m 1       0.000  -1.10  5.36  6.46   0.54  0.65   0.47  0.36   0.0 [h,k,l]
+
+Spacegroup         TotProb SysAbsProb     Reindex         Conditions
+
+      P 31 1 2 (151)    0.959  0.961                         00l: l=3n (zone 1)
+      P 32 1 2 (153)    0.959  0.961                         00l: l=3n (zone 1)
+    ..........
+       P 3 1 2 (149)    0.039  0.039
+
+Best Solution:    space group P 31 1 2
+
+   Reindex operator:                   [h,k,l]                 
+   Laue group probability:             0.998
+   Systematic absence probability:     0.961
+   Total probability:                  0.959
+   Space group confidence:             0.939
+   Laue group confidence               0.998
+
+
+The L-test suggests that the data are not twinned

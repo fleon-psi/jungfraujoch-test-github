@@ -1,0 +1,18 @@
+NVIDIA CUDA Toolkit (runtime libraries)
+Copyright (C) NVIDIA Corporation. All rights reserved.
+https://developer.nvidia.com/cuda-toolkit
+
+When Jungfraujoch is built with CUDA support (JFJOCH_USE_CUDA=ON, the default), the binaries
+statically link and redistribute portions of the NVIDIA CUDA runtime (cudart).
+
+These NVIDIA components are not covered by the GPLv3 license of Jungfraujoch. They are
+redistributed under the NVIDIA CUDA Toolkit End User License Agreement (EULA), which permits
+redistribution of the runtime components listed in its attachments:
+
+  * EULA: see licenses/NVIDIA-CUDA-EULA.txt (verbatim CUDA Toolkit 12.8 EULA, as shipped in
+    $CUDA_HOME/EULA.txt), also at https://docs.nvidia.com/cuda/eula/index.html
+  * Redistributable component list: see "Attachment A" of that EULA for the runtime components
+    that may be redistributed.
+
+When building against a different CUDA Toolkit version, replace licenses/NVIDIA-CUDA-EULA.txt
+with the EULA.txt shipped by that toolkit.

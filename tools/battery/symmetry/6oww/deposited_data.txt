@@ -1,0 +1,1 @@
+depositor's data: mean of pdbx_F_plus/pdbx_F_minus

@@ -1,0 +1,102 @@
+{
+  "instrument" : {
+    "source_name": "Swiss Light Source",
+    "instrument_name": "X06SA VESPA",
+    "source_type": "Synchrotron X-ray Source"
+  },
+  "dark_mask" : {
+    "detector_threshold_keV":4.0,
+    "frame_time_us":20000,
+    "max_allowed_pixel_count":3,
+    "max_frames_with_signal":20,
+    "number_of_frames":500
+  },
+  "spot_finding": {
+    "enable":true,
+    "high_res_gap_Q_recipA":1.5,
+    "high_resolution_limit":2.0,
+    "high_resolution_limit_for_spot_count_low_res":5.0,
+    "ice_ring_width_q_recipA":0.02,
+    "signal_to_noise_threshold":4.0,
+    "photon_count_threshold":10,
+    "low_resolution_limit":50.0,
+    "max_pix_per_spot":200,
+    "min_pix_per_spot":2,
+    "indexing":true
+  },
+  "detector": [
+    {
+      "description": "JUNGFRAU 4M",
+      "serial_number": "JF1",
+      "type": "JUNGFRAU",
+      "udp_interface_count": 2,
+      "mirror_y": true,
+      "standard_geometry" : {
+        "nmodules": 8,
+        "modules_in_row": 2,
+        "gap_x": 8,
+        "gap_y": 36
+      }
+    },
+    {
+      "description": "JUNGFRAU 9M",
+      "serial_number": "JF2",
+      "type": "JUNGFRAU",
+      "mirror_y": true,
+      "udp_interface_count": 1,
+      "standard_geometry" : {
+        "nmodules": 18,
+        "modules_in_row": 3,
+        "gap_x": 8,
+        "gap_y": 36
+      }
+    },
+    {
+      "description": "EIGER 9M",
+      "serial_number": "E1",
+      "type": "EIGER",
+      "mirror_y": true,
+      "standard_geometry" : {
+        "nmodules": 18,
+        "modules_in_row": 3,
+        "gap_x": 8,
+        "gap_y": 36
+      }
+    },
+    {
+      "description": "JUNGFRAU 2.5M",
+      "serial_number": "JF1",
+      "type": "JUNGFRAU",
+      "udp_interface_count": 2,
+      "mirror_y": true,
+      "custom_geometry": [
+        {"x0":  292, "y0":    0, "fast_axis":"Xp", "slow_axis":"Yp"},
+        {"x0":  513, "y0":  535, "fast_axis":"Yp", "slow_axis":"Xn"},
+        {"x0": 1062, "y0":  535, "fast_axis":"Yp", "slow_axis":"Xn"},
+        {"x0": 1611, "y0":  535, "fast_axis":"Yp", "slow_axis":"Xn"},
+        {"x0":  292, "y0": 1587, "fast_axis":"Xp", "slow_axis":"Yp"}
+      ]
+    }
+  ],
+  "zeromq_preview": {
+    "socket_address": "tcp://0.0.0.0:5501",
+    "enabled": true,
+    "period_ms": 1000
+  },
+  "detector_settings": {
+    "frame_time_us": 1000,
+    "jungfrau_pedestal_g0_frames": 0,
+    "jungfrau_pedestal_g1_frames": 0,
+    "jungfrau_pedestal_g2_frames": 0,
+    "jungfrau_pedestal_min_image_count": 128,
+    "jungfrau_storage_cell_count": 1,
+    "jungfrau_storage_cell_delay_ns": 2100,
+    "jungfrau_fixed_gain_g1": false,
+    "jungfrau_use_gain_hg0": false,
+    "internal_frame_generator": true,
+    "internal_frame_generator_images": 1,
+    "detector_trigger_delay_ns": 0
+  },
+  "frontend_directory": "../../frontend/dist/",
+  "image_pusher": "HDF5"
+}

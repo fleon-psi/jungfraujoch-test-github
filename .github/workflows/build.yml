@@ -1,0 +1,176 @@
+name: Build
+
+# A trial of GitHub's own runners: the Linux programs in the published build image, those for Windows and macOS
+# with tools fetched for the run. CUDA builds on Linux and Windows only, slsDetectorPackage 8.
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: linux-x86_64 cuda
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    container:
+      image: ghcr.io/fleon-psi/jfjoch-build:1.0@sha256:88fb8fdf90994200180aea6ff1ffa96d41edb9022271e57d302a2fa524f5fd62
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: Machine
+        run: |
+          nproc
+          free -g
+          df -h .
+          # The checkout belongs to another user than the container's
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Install CUDA
+        run: bash docker/install-cuda.sh
+      - name: Configure
+        run: |
+          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DJFJOCH_USE_CUDA=ON \
+            -DJFJOCH_VIEWER_BUILD=ON -DJFJOCH_INSTALL_DRIVER_SOURCE=ON \
+            -DCMAKE_CXX_FLAGS="-march=x86-64-v3 -flto=auto" -DCMAKE_C_FLAGS="-march=x86-64-v3 -flto=auto"
+          grep "^_jfjoch_nvcc:.*cuda/bin/nvcc" build/CMakeCache.txt
+      - name: Build
+        run: ninja -C build -j4
+      - name: Portable tests
+        run: |
+          ninja -C build -j4 jfjoch_portable_test
+          cd build/tests
+          ./jfjoch_portable_test "[portable]"
+      - name: Package
+        run: |
+          ninja -C build package
+          ls -l build/*.rpm
+          du -sh build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-x86_64-cuda
+          path: build/*.rpm
+          retention-days: 3
+
+  windows:
+    name: windows-x86_64 cuda
+    runs-on: windows-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+      - name: Machine
+        shell: pwsh
+        run: |
+          Get-Location
+          cmake --version
+          ninja --version
+          Get-CimInstance Win32_ComputerSystem | Format-List NumberOfLogicalProcessors, TotalPhysicalMemory
+          Get-PSDrive -PSProvider FileSystem
+      - name: Fetch CUDA, Qt and NSIS
+        shell: pwsh
+        run: |
+          cmake -DDEST=ci-tools -P docker/windows-tools.cmake
+      # -products *: without it vswhere does not report the Build Tools edition
+      - name: Environment of the build
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'Visual Studio with C++ not found' }
+          @(
+            "@call `"$vs\VC\Auxiliary\Build\vcvars64.bat`""
+            "@set `"CUDA_PATH=$PWD\ci-tools\cuda`""
+            "@set `"PATH=$PWD\ci-tools\nsis;$PWD\ci-tools\qt\bin;%PATH%`""
+          ) | Set-Content -Encoding ascii ci-tools\env.cmd
+          Get-Content ci-tools\env.cmd
+      - name: Configure
+        shell: cmd
+        run: |
+          call ci-tools\env.cmd
+          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DJFJOCH_USE_CUDA=ON -DCMAKE_CXX_FLAGS="/arch:AVX" -DCMAKE_C_FLAGS="/arch:AVX" -DCMAKE_PREFIX_PATH="%CD:\=/%/ci-tools/qt" || exit /b 1
+          findstr /R "^_jfjoch_nvcc:.*ci-tools.*nvcc" build\CMakeCache.txt
+      - name: Build
+        shell: cmd
+        run: |
+          call ci-tools\env.cmd
+          cmake --build build
+      - name: Portable tests
+        shell: cmd
+        run: |
+          call ci-tools\env.cmd
+          cmake --build build --target jfjoch_portable_test || exit /b 1
+          cd build\tests
+          jfjoch_portable_test.exe "[portable]"
+      - name: Package
+        shell: cmd
+        run: |
+          call ci-tools\env.cmd
+          cmake --build build --target package || exit /b 1
+          dir build\*.exe build\*.zip
+          powershell -Command "(Get-ChildItem build -Recurse -File | Measure-Object Length -Sum).Sum / 1GB"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-x86_64-cuda
+          path: |
+            build/jfjoch-viewer-*.exe
+            build/rugnux-*.zip
+          retention-days: 3
+
+  macos:
+    name: macos-arm64
+    runs-on: macos-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+      - name: Machine
+        run: |
+          sw_vers
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+          df -h .
+          xcodebuild -version
+          cmake --version
+          system_profiler SPDisplaysDataType
+      - name: Fetch Qt
+        run: |
+          mkdir -p ci-tools/qt
+          cd ci-tools/qt
+          get() {   # get <sha256> <package> <module>
+            curl -fsSL --retry 3 -o ../archive "https://download.qt.io/online/qtsdkrepository/mac_x64/desktop/qt6_6111/qt6_6111/$2.clang_64/6.11.1-0-202605090526$3-MacOS-MacOS_15-Clang-MacOS-MacOS_15-X86_64-ARM64.7z"
+            echo "$1  ../archive" | shasum -a 256 -c -
+            cmake -E tar xf ../archive
+          }
+          get a116552ad5b6660562308e8341ce25f3c81b857ca293fb67727a9f1fcfb1fded qt.qt6.6111 qtbase
+          get e380ff67d701187ef76754cd9c14b955aff665f524ba7f064dc124406936ffa7 qt.qt6.6111 qtsvg
+          get 9db0742ae9ba77d8bc8c8992f0c0b12547f3d89966c7196812183b58f8e93a0f qt.qt6.6111 qttools
+          get e0123d643a25517c829215d4c1adb6c05e165a805f75c36f88ff036ac1ad18fa qt.qt6.6111 qttranslations
+          get 100306c209da3168c6499ae73908917c3fa59b73a6d88e9d78283d162b35267e qt.qt6.6111.addons.qtcharts qtcharts
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DJFJOCH_USE_CUDA=OFF -DCMAKE_PREFIX_PATH="$PWD/ci-tools/qt"
+      - name: Build
+        run: cmake --build build -j "$(sysctl -n hw.ncpu)"
+      - name: Portable tests
+        run: |
+          cmake --build build --target jfjoch_portable_test -j "$(sysctl -n hw.ncpu)"
+          cd build/tests
+          ./jfjoch_portable_test "[portable]~[Metal]"
+      - name: Metal tests
+        continue-on-error: true
+        run: |
+          cd build/tests
+          ./jfjoch_portable_test "[Metal]"
+      # Signed ad hoc and not notarized
+      - name: Package
+        run: |
+          cd build
+          cpack
+          ls -l *.dmg *.tar.gz
+          du -sh .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-arm64
+          path: |
+            build/jfjoch-viewer-*.dmg
+            build/rugnux-*.tar.gz
+          retention-days: 3

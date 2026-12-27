@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=ch.psi.jfjoch_viewer
+Exec=/usr/bin/jfjoch_viewer --dbus

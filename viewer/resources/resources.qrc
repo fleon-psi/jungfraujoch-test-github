@@ -1,0 +1,16 @@
+<!--
+  - SPDX-FileCopyrightText: 2025 Filip Leonarski, Paul Scherrer Institute <filip.leonarski@psi.ch>
+  - SPDX-License-Identifier: GPL-3.0-only
+  -->
+
+<RCC>
+    <qresource prefix="/">
+        <file>jfjoch.png</file>
+        <file>third_party_licenses.html</file>
+        <file alias="ACKNOWLEDGEMENT.md">../../docs/ACKNOWLEDGEMENT.md</file>
+        <file>psi_01.png</file>
+        <file>psi_02.png</file>
+        <file>psi_03.png</file>
+        <file>psi_04.png</file>
+    </qresource>
+</RCC>

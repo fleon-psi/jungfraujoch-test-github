@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="990" viewBox="0 0 1600 990" font-family="Helvetica, Arial, sans-serif">
+<defs><marker id="arr" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker></defs>
+<rect width="1600" height="990" fill="white"/>
+<rect x="300" y="300" width="790" height="360" rx="18" fill="#EEF3FC" stroke="#B9CBEF" stroke-width="2"/>
+<text x="360" y="332" font-size="21" font-weight="bold" fill="#2F6FDE">Per image<tspan dx="8" font-weight="normal" font-size="16" fill="#6B6B6B">(independent)</tspan></text>
+<rect x="360" y="350" width="220" height="105" rx="12" ry="12" fill="white" stroke="#2F6FDE" stroke-width="3"/>
+<text x="470.0" y="382" text-anchor="middle" font-size="20" font-weight="bold" fill="#2F6FDE">Decode</text>
+<text x="470.0" y="408" text-anchor="middle" font-size="15" fill="#222222">bitshuffle/LZ4, CBF</text>
+<rect x="518" y="427" width="52" height="20" rx="4" fill="#2F6FDE"/>
+<text x="544.0" y="442" text-anchor="middle" font-size="13" font-weight="bold" fill="white">CUDA</text>
+<rect x="610" y="350" width="220" height="105" rx="12" ry="12" fill="white" stroke="#2F6FDE" stroke-width="3"/>
+<text x="720.0" y="382" text-anchor="middle" font-size="20" font-weight="bold" fill="#2F6FDE">Azimuthal profile</text>
+<text x="720.0" y="408" text-anchor="middle" font-size="15" fill="#222222">noise, ice rings</text>
+<rect x="768" y="427" width="52" height="20" rx="4" fill="#2F6FDE"/>
+<text x="794.0" y="442" text-anchor="middle" font-size="13" font-weight="bold" fill="white">CUDA</text>
+<rect x="860" y="350" width="220" height="105" rx="12" ry="12" fill="white" stroke="#2F6FDE" stroke-width="3"/>
+<text x="970.0" y="382" text-anchor="middle" font-size="20" font-weight="bold" fill="#2F6FDE">Spot finding</text>
+<text x="970.0" y="408" text-anchor="middle" font-size="15" fill="#222222">self-calibrating threshold</text>
+<rect x="1018" y="427" width="52" height="20" rx="4" fill="#2F6FDE"/>
+<text x="1044.0" y="442" text-anchor="middle" font-size="13" font-weight="bold" fill="white">CUDA</text>
+<rect x="360" y="520" width="220" height="105" rx="12" ry="12" fill="white" stroke="#2F6FDE" stroke-width="3"/>
+<text x="470.0" y="552" text-anchor="middle" font-size="20" font-weight="bold" fill="#2F6FDE">Refine</text>
+<text x="470.0" y="578" text-anchor="middle" font-size="15" fill="#222222">beam centre, orientation</text>
+<rect x="502" y="597" width="68" height="20" rx="4" fill="#B7791F"/>
+<text x="536.0" y="612" text-anchor="middle" font-size="13" font-weight="bold" fill="white">autodiff</text>
+<rect x="610" y="520" width="220" height="105" rx="12" ry="12" fill="white" stroke="#2F6FDE" stroke-width="3"/>
+<text x="720.0" y="552" text-anchor="middle" font-size="20" font-weight="bold" fill="#2F6FDE">Predict</text>
+<text x="720.0" y="578" text-anchor="middle" font-size="15" fill="#222222">Ewald crossing, partiality</text>
+<rect x="768" y="597" width="52" height="20" rx="4" fill="#2F6FDE"/>
+<text x="794.0" y="612" text-anchor="middle" font-size="13" font-weight="bold" fill="white">CUDA</text>
+<rect x="860" y="520" width="220" height="105" rx="12" ry="12" fill="white" stroke="#2F6FDE" stroke-width="3"/>
+<text x="970.0" y="552" text-anchor="middle" font-size="20" font-weight="bold" fill="#2F6FDE">Integrate</text>
+<text x="970.0" y="578" text-anchor="middle" font-size="15" fill="#222222">2D profile fit</text>
+<rect x="1018" y="597" width="52" height="20" rx="4" fill="#555555"/>
+<text x="1044.0" y="612" text-anchor="middle" font-size="13" font-weight="bold" fill="white">Metal</text>
+<rect x="958" y="597" width="52" height="20" rx="4" fill="#2F6FDE"/>
+<text x="984.0" y="612" text-anchor="middle" font-size="13" font-weight="bold" fill="white">CUDA</text>
+<path d="M580,402 L608,402" fill="none" stroke="#555" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M830,402 L858,402" fill="none" stroke="#555" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M580,572 L608,572" fill="none" stroke="#555" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M830,572 L858,572" fill="none" stroke="#555" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M950,625 L950,638 L322,638 L322,402 L358,402" fill="none" stroke="#555" stroke-width="2.2" marker-end="url(#arr)"/>
+<rect x="60" y="150" width="220" height="80" rx="12" ry="12" fill="white" stroke="#222222" stroke-width="3"/>
+<text x="170.0" y="182" text-anchor="middle" font-size="20" font-weight="bold" fill="#222222">Input</text>
+<text x="170.0" y="208" text-anchor="middle" font-size="14" fill="#222222">live, HDF5, CBF, SMV, marCCD</text>
+<rect x="560" y="120" width="240" height="127" rx="12" ry="12" fill="white" stroke="#1A8A7D" stroke-width="3"/>
+<text x="680.0" y="152" text-anchor="middle" font-size="20" font-weight="bold" fill="#1A8A7D">Pre-scan</text>
+<text x="680.0" y="178" text-anchor="middle" font-size="15" fill="#222222">beam-stop shadow, beam centre,</text>
+<text x="680.0" y="197" text-anchor="middle" font-size="15" fill="#222222">spot widths</text>
+<rect x="728" y="219" width="62" height="20" rx="4" fill="#1DB38B"/>
+<text x="759.0" y="234" text-anchor="middle" font-size="13" font-weight="bold" fill="white">tested</text>
+<rect x="668" y="219" width="52" height="20" rx="4" fill="#2F6FDE"/>
+<text x="694.0" y="234" text-anchor="middle" font-size="13" font-weight="bold" fill="white">CUDA</text>
+<path d="M280,190 L558,190" fill="none" stroke="#555" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="420.0" y="182" text-anchor="middle" font-size="13" fill="#6B6B6B" font-style="italic">frame sample</text>
+<path d="M170.0,230 L170.0,270 L470,270 L470,298" fill="none" stroke="#555" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="334" y="262" text-anchor="start" font-size="13" fill="#6B6B6B" font-style="italic">every frame</text>
+<path d="M680,247 L680,298" fill="none" stroke="#555" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="692" y="275" text-anchor="start" font-size="13" fill="#6B6B6B" font-style="italic">masks, spot widths</text>
+<rect x="1200" y="350" width="250" height="105" rx="12" ry="12" fill="white" stroke="#1A8A7D" stroke-width="3"/>
+<text x="1325.0" y="382" text-anchor="middle" font-size="20" font-weight="bold" fill="#1A8A7D">Index</text>
+<text x="1325.0" y="408" text-anchor="middle" font-size="15" fill="#222222">frame sample, 1D FFT</text>
+<rect x="1378" y="427" width="62" height="20" rx="4" fill="#1DB38B"/>
+<text x="1409.0" y="442" text-anchor="middle" font-size="13" font-weight="bold" fill="white">tested</text>
+<rect x="1302" y="427" width="68" height="20" rx="4" fill="#B7791F"/>
+<text x="1336.0" y="442" text-anchor="middle" font-size="13" font-weight="bold" fill="white">autodiff</text>
+<rect x="1242" y="427" width="52" height="20" rx="4" fill="#2F6FDE"/>
+<text x="1268.0" y="442" text-anchor="middle" font-size="13" font-weight="bold" fill="white">CUDA</text>
+<rect x="1200" y="520" width="250" height="105" rx="12" ry="12" fill="white" stroke="#1A8A7D" stroke-width="3"/>
+<text x="1325.0" y="552" text-anchor="middle" font-size="20" font-weight="bold" fill="#1A8A7D">Post-refine</text>
+<text x="1325.0" y="578" text-anchor="middle" font-size="15" fill="#222222">distance, beam, cell, axis</text>
+<rect x="1378" y="597" width="62" height="20" rx="4" fill="#1DB38B"/>
+<text x="1409.0" y="612" text-anchor="middle" font-size="13" font-weight="bold" fill="white">tested</text>
+<rect x="1302" y="597" width="68" height="20" rx="4" fill="#B7791F"/>
+<text x="1336.0" y="612" text-anchor="middle" font-size="13" font-weight="bold" fill="white">autodiff</text>
+<path d="M800,180 L1325.0,180 L1325.0,348" fill="none" stroke="#555" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="1062.5" y="172" text-anchor="middle" font-size="13" fill="#6B6B6B" font-style="italic">beam centre</text>
+<path d="M1080,390 L1198,390" fill="none" stroke="#555" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="1140.0" y="382" text-anchor="middle" font-size="13" fill="#6B6B6B" font-style="italic">spots</text>
+<path d="M1240,455 L1240,480 L470,480 L470,518" fill="none" stroke="#555" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="1252" y="472" text-anchor="start" font-size="13" fill="#6B6B6B" font-style="italic">lattice</text>
+<path d="M970,455 L970,478" fill="none" stroke="#555" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M1080,572 L1198,572" fill="none" stroke="#555" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="1140.0" y="564" text-anchor="middle" font-size="13" fill="#6B6B6B" font-style="italic">pass 1</text>
+<path d="M1450,572 L1490,572 L1490,80 L322,80 L322,400" fill="none" stroke="#555" stroke-width="2.2" stroke-dasharray="8,6" marker-end="url(#arr)"/>
+<text x="900" y="72" text-anchor="middle" font-size="14" fill="#6B6B6B" font-style="italic">pass 2, repeated while it gains</text>
+<rect x="297" y="770" width="215" height="127" rx="12" ry="12" fill="white" stroke="#1A8A7D" stroke-width="3"/>
+<text x="404.5" y="802" text-anchor="middle" font-size="20" font-weight="bold" fill="#1A8A7D">Scale &amp; merge (P1)</text>
+<text x="404.5" y="828" text-anchor="middle" font-size="15" fill="#222222">3D combine of partials</text>
+<rect x="450" y="869" width="52" height="20" rx="4" fill="#2F6FDE"/>
+<text x="476.0" y="884" text-anchor="middle" font-size="13" font-weight="bold" fill="white">CUDA</text>
+<rect x="532" y="770" width="200" height="127" rx="12" ry="12" fill="white" stroke="#1A8A7D" stroke-width="3"/>
+<text x="632.0" y="802" text-anchor="middle" font-size="20" font-weight="bold" fill="#1A8A7D">Symmetry</text>
+<text x="632.0" y="828" text-anchor="middle" font-size="14" fill="#222222">space group, twinning, tNCS</text>
+<rect x="660" y="869" width="62" height="20" rx="4" fill="#1DB38B"/>
+<text x="691.0" y="884" text-anchor="middle" font-size="13" font-weight="bold" fill="white">tested</text>
+<rect x="752" y="770" width="218" height="127" rx="12" ry="12" fill="white" stroke="#1A8A7D" stroke-width="3"/>
+<text x="861.0" y="802" text-anchor="middle" font-size="20" font-weight="bold" fill="#1A8A7D">Scale &amp; merge</text>
+<text x="861.0" y="828" text-anchor="middle" font-size="14" fill="#222222">in space group, resolution cut</text>
+<text x="861.0" y="847" text-anchor="middle" font-size="14" fill="#222222">decay, absorption, modulation</text>
+<rect x="898" y="869" width="62" height="20" rx="4" fill="#1DB38B"/>
+<text x="929.0" y="884" text-anchor="middle" font-size="13" font-weight="bold" fill="white">tested</text>
+<rect x="838" y="869" width="52" height="20" rx="4" fill="#2F6FDE"/>
+<text x="864.0" y="884" text-anchor="middle" font-size="13" font-weight="bold" fill="white">CUDA</text>
+<rect x="990" y="770" width="205" height="127" rx="12" ry="12" fill="white" stroke="#8E44AD" stroke-width="3" stroke-dasharray="9,6"/>
+<text x="1092.5" y="802" text-anchor="middle" font-size="20" font-weight="bold" fill="#8E44AD">Structure &amp; map</text>
+<text x="1092.5" y="828" text-anchor="middle" font-size="14" fill="#222222">placement or MR, σA maps</text>
+<rect x="1123" y="869" width="62" height="20" rx="4" fill="#1DB38B"/>
+<text x="1154.0" y="884" text-anchor="middle" font-size="13" font-weight="bold" fill="white">tested</text>
+<rect x="1063" y="869" width="52" height="20" rx="4" fill="#555555"/>
+<text x="1089.0" y="884" text-anchor="middle" font-size="13" font-weight="bold" fill="white">Metal</text>
+<rect x="1003" y="869" width="52" height="20" rx="4" fill="#2F6FDE"/>
+<text x="1029.0" y="884" text-anchor="middle" font-size="13" font-weight="bold" fill="white">CUDA</text>
+<rect x="1215" y="770" width="175" height="127" rx="12" ry="12" fill="white" stroke="#8E44AD" stroke-width="3" stroke-dasharray="9,6"/>
+<text x="1302.5" y="802" text-anchor="middle" font-size="20" font-weight="bold" fill="#8E44AD">Refinement</text>
+<text x="1302.5" y="828" text-anchor="middle" font-size="14" fill="#222222">restrained ML,</text>
+<text x="1302.5" y="847" text-anchor="middle" font-size="14" fill="#222222">maps, blobs</text>
+<rect x="1318" y="869" width="62" height="20" rx="4" fill="#1DB38B"/>
+<text x="1349.0" y="884" text-anchor="middle" font-size="13" font-weight="bold" fill="white">tested</text>
+<rect x="1258" y="869" width="52" height="20" rx="4" fill="#2F6FDE"/>
+<text x="1284.0" y="884" text-anchor="middle" font-size="13" font-weight="bold" fill="white">CUDA</text>
+<rect x="1410" y="770" width="150" height="127" rx="12" ry="12" fill="white" stroke="#E8740C" stroke-width="3"/>
+<text x="1485.0" y="802" text-anchor="middle" font-size="20" font-weight="bold" fill="#E8740C">Report</text>
+<text x="1485.0" y="828" text-anchor="middle" font-size="15" fill="#222222">MTZ, mmCIF, maps</text>
+<path d="M512,822 L530,822" fill="none" stroke="#555" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M732,822 L750,822" fill="none" stroke="#555" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M970,822 L988,822" fill="none" stroke="#555" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M1195,822 L1213,822" fill="none" stroke="#555" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M1390,822 L1408,822" fill="none" stroke="#555" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M930,770 L930,744 L1450,744 L1450,768" fill="none" stroke="#555" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="1190.0" y="736" text-anchor="middle" font-size="13" fill="#6B6B6B" font-style="italic">without a model</text>
+<text x="1190.0" y="919" text-anchor="middle" font-size="13" fill="#6B6B6B" font-style="italic">with a model only - decides nothing</text>
+<text x="524" y="740" font-size="21" font-weight="bold" fill="#1A8A7D">Whole dataset</text>
+<path d="M1020,625 L1020,710 L417,710 L417,768" fill="none" stroke="#555" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="432" y="702" text-anchor="start" font-size="13" fill="#6B6B6B" font-style="italic">pass 2, or pass 1 if it merges better</text>
+<rect x="60" y="936" width="52" height="20" rx="4" fill="#2F6FDE"/>
+<text x="86.0" y="951" text-anchor="middle" font-size="13" font-weight="bold" fill="white">CUDA</text>
+<text x="124" y="951" font-size="15" fill="#222222">CUDA kernel when a GPU is present</text>
+<rect x="390" y="936" width="52" height="20" rx="4" fill="#555555"/>
+<text x="416.0" y="951" text-anchor="middle" font-size="13" font-weight="bold" fill="white">Metal</text>
+<text x="454" y="951" font-size="15" fill="#222222">also an Apple Metal kernel</text>
+<rect x="670" y="936" width="68" height="20" rx="4" fill="#B7791F"/>
+<text x="704.0" y="951" text-anchor="middle" font-size="13" font-weight="bold" fill="white">autodiff</text>
+<text x="750" y="951" font-size="15" fill="#222222">derivatives by automatic differentiation</text>
+<rect x="1040" y="936" width="62" height="20" rx="4" fill="#1DB38B"/>
+<text x="1071.0" y="951" text-anchor="middle" font-size="13" font-weight="bold" fill="white">tested</text>
+<text x="1114" y="951" font-size="15" fill="#222222">accepted only after a test against the data</text>
+</svg>

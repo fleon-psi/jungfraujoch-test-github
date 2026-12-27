@@ -1,0 +1,3 @@
+// Windows resource script: embeds the application icon into jfjoch_viewer.exe.
+// The lowest integer resource ID is the icon Explorer and the Start Menu shortcut use.
+1 ICON "jfjoch.ico"

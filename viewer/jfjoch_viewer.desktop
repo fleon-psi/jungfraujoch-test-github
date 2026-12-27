@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Jungfraujoch image viewer
+Comment=Jungfraujoch image viewer
+Exec=jfjoch_viewer
+Icon=jfjoch
+Terminal=false
+Categories=Science;DataVisualization;Qt;

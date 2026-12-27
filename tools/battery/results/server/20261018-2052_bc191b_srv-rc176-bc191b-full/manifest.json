@@ -1,0 +1,7303 @@
+{
+ "label": "srv-rc176-bc191b-full",
+ "arms": [
+  "open",
+  "inhouse"
+ ],
+ "private": false,
+ "subset": null,
+ "baseline": null,
+ "command_doc": {
+  "open": "`rugnux --model <deposited coordinates> <input>` (without --model where there is no deposited model: small molecules, unpublished sets)",
+  "inhouse": "`rugnux --report-resolution <XDS d_min>,<XDS d_max> [--model <reference model>] <input>`: the second statistics table at XDS's range is report-only; where XDS kept Friedel mates apart the scorer reads the run's own per-hand table, which needs no flag. --model where the set names a PDB entry of its crystal form (the standard proteins)"
+ },
+ "binary": {
+  "version": "1.0.0-rc.176",
+  "git": "bc191b",
+  "cmake_cache": "/data/battery/build_bc191b/CMakeCache.txt",
+  "flags": "Release CXX_FLAGS='-march=x86-64-v3' CUDA=ON",
+  "source": "/data/battery/src_bc191b",
+  "source_head": "bc191bb8004eb16af067cd6bd1628e56b7c7b98c",
+  "source_dirty": false,
+  "copied_from": "/data/battery/build_bc191b/rugnux/rugnux",
+  "sha256": "b0531049cef8c4ccf2c0e9bccd592f34a26187d4416617a231215a1fe8125a02"
+ },
+ "runner_git": "bc191bb80",
+ "runner_dirty": false,
+ "host": "mx-aare-test",
+ "hardware": {
+  "cpu_model": "Intel(R) Xeon(R) Gold 6146 CPU @ 3.20GHz",
+  "cpu_base_ghz": 3.2,
+  "cpu_base_source": "model name",
+  "cpu_max_boost_ghz": null,
+  "sockets": 4,
+  "physical_cores": 48,
+  "threads": 48,
+  "memory_gib": 1479.2959365844727,
+  "gpus": [
+   {
+    "name": "Tesla T4",
+    "memory": "15360 MiB"
+   },
+   {
+    "name": "Tesla T4",
+    "memory": "15360 MiB"
+   },
+   {
+    "name": "Tesla T4",
+    "memory": "15360 MiB"
+   },
+   {
+    "name": "Tesla T4",
+    "memory": "15360 MiB"
+   }
+  ]
+ },
+ "pid": 1220242,
+ "start": "2026-10-18T20:52:36",
+ "end": "2026-10-18T22:55:29",
+ "complete": true,
+ "results_schema": 3,
+ "options": {
+  "threads": 0,
+  "timeout": 10800,
+  "model_check": false,
+  "pdb_cache": "/data/battery/pdb_cache",
+  "cod_cache": "/data/battery/cod_cache",
+  "shelxl": "/opt/xtal/ccp4-9/bin/shelxl",
+  "gpulock": null,
+  "extra_args": [],
+  "nullmodel": false
+ },
+ "gpu_shared": false,
+ "refmac": null,
+ "sets": [
+  {
+   "id": "11if",
+   "input": "11if/BopeA_18500_a_B2-PEF_11if/data/PSL-1503_13949_master.h5",
+   "wavelength": 0.9786,
+   "ref": {
+    "sg": "P 43",
+    "sgno": 78,
+    "cell": [
+     51.14,
+     51.14,
+     71.92,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.51
+   },
+   "tags": [
+    "h5",
+    "tetragonal"
+   ],
+   "tiers": {
+    "smoke": "Eiger NXmx from another facility, 4-fold screw"
+   },
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/11if/BopeA_18500_a_B2-PEF_11if/data/PSL-1503_13949_master.h5"
+  },
+  {
+   "id": "36gk",
+   "input": "36gk/CLS-0074_5-3_36GK/data/CLS-0074_5-3_master.h5",
+   "wavelength": 0.95371,
+   "ref": {
+    "sg": "I 2 2 2",
+    "sgno": 23,
+    "cell": [
+     120.58,
+     189.49,
+     199.69,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 2.28
+   },
+   "tags": [
+    "h5",
+    "orthorhombic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/36gk/CLS-0074_5-3_36GK/data/CLS-0074_5-3_master.h5"
+  },
+  {
+   "id": "3inp",
+   "input": "3inp/IDP02542_3inp/data/idp02542b.001",
+   "wavelength": 0.97872,
+   "ref": {
+    "sg": "F 41 3 2",
+    "sgno": 210,
+    "cell": [
+     224.08,
+     224.08,
+     224.08,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 2.05
+   },
+   "tags": [
+    "marCCD",
+    "cubic"
+   ],
+   "tiers": {
+    "ci": "marCCD, face-centred cubic F4132"
+   },
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/3inp/IDP02542_3inp/data/idp02542b.001"
+  },
+  {
+   "id": "3ky7",
+   "input": "3ky7/IDP90258_3ky7/data/idp90258f.001",
+   "wavelength": 0.97856,
+   "ref": {
+    "sg": "P 43 3 2",
+    "sgno": 212,
+    "cell": [
+     125.176,
+     125.176,
+     125.176,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 2.35
+   },
+   "tags": [
+    "marCCD",
+    "cubic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/3ky7/IDP90258_3ky7/data/idp90258f.001"
+  },
+  {
+   "id": "3mc4",
+   "input": "3mc4/series/206918e4_x0001.img",
+   "wavelength": 1.54178,
+   "ref": {
+    "sg": "H 3",
+    "sgno": 146,
+    "cell": [
+     104.03,
+     104.03,
+     105.54,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 1.95
+   },
+   "reference_mismatch": "the frames are a crystal twinned ~30% (law k,h,-l, confirmed with XDS on the same frames); the deposited data are an untwinned crystal of the same form",
+   "tags": [
+    "smv",
+    "trigonal",
+    "home-source"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/3mc4/series/206918e4_x0001.img"
+  },
+  {
+   "id": "3meb",
+   "input": "3meb/series/202097g3_x0001.img",
+   "wavelength": 1.54178,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     58.58,
+     101.15,
+     81.53,
+     90.0,
+     90.62,
+     90.0
+    ],
+    "dmin": 1.9
+   },
+   "tags": [
+    "smv",
+    "monoclinic",
+    "home-source"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/3meb/series/202097g3_x0001.img"
+  },
+  {
+   "id": "3p85",
+   "input": "3p85/series/217175d10_x0001.img",
+   "wavelength": 1.54178,
+   "ref": {
+    "sg": "P 63 2 2",
+    "sgno": 182,
+    "cell": [
+     127.29,
+     127.29,
+     72.9,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 1.9
+   },
+   "tags": [
+    "smv",
+    "hexagonal",
+    "home-source"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/3p85/series/217175d10_x0001.img"
+  },
+  {
+   "id": "3r6o",
+   "input": "3r6o/series/219594b8_x0001.img",
+   "wavelength": 1.54178,
+   "ref": {
+    "sg": "I 41",
+    "sgno": 80,
+    "cell": [
+     90.68,
+     90.68,
+     76.13,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.95
+   },
+   "symmetry_evidence": "symmetry/3r6o",
+   "reference_mismatch": "the frames are a crystal twinned ~30% (law k,h,-l, confirmed with XDS on the same frames); the deposited data are an untwinned crystal of the same form",
+   "tags": [
+    "smv",
+    "tetragonal",
+    "home-source"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/3r6o/series/219594b8_x0001.img"
+  },
+  {
+   "id": "5cc8",
+   "input": "5cc8/data/263060g10_x0001.img",
+   "wavelength": 1.54178,
+   "ref": {
+    "sg": "P 21 21 2",
+    "sgno": 18,
+    "cell": [
+     87.14,
+     93.76,
+     72.49,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.75
+   },
+   "symmetry_evidence": "symmetry/5cc8",
+   "tags": [
+    "smv",
+    "orthorhombic",
+    "home-source",
+    "tncs"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/5cc8/data/263060g10_x0001.img"
+  },
+  {
+   "id": "5ebi",
+   "input": "5ebi/dna-rna-chimera_Ba_high_2_001.img",
+   "wavelength": 0.82657,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     35.72,
+     44.1,
+     35.72,
+     90.0,
+     119.98,
+     90.0
+    ],
+    "dmin": 1.09
+   },
+   "pinned": true,
+   "symmetry_evidence": "symmetry/5ebi",
+   "tags": [
+    "marCCD",
+    "monoclinic",
+    "twin"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/5ebi/dna-rna-chimera_Ba_high_2_001.img"
+  },
+  {
+   "id": "5epe",
+   "input": "5epe/030805_5epe/data/E1_7_set.001",
+   "wavelength": 0.97856,
+   "ref": {
+    "sg": "F 2 3",
+    "sgno": 196,
+    "cell": [
+     157.536,
+     157.536,
+     157.536,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.9
+   },
+   "tags": [
+    "marCCD",
+    "cubic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/5epe/030805_5epe/data/E1_7_set.001"
+  },
+  {
+   "id": "5f6m",
+   "input": "5f6m/crystal3_00001.cbf",
+   "wavelength": 1.03317,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     54.81,
+     58.51,
+     67.42,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.1
+   },
+   "tags": [
+    "cbf",
+    "orthorhombic",
+    "diffuse"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/5f6m/crystal3_00001.cbf"
+  },
+  {
+   "id": "5j23",
+   "input": "5j23/012132_5j23/data/XZ2_set.001",
+   "wavelength": 0.97856,
+   "ref": {
+    "sg": "H 3",
+    "sgno": 146,
+    "cell": [
+     175.822,
+     175.822,
+     136.839,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 2.3
+   },
+   "tags": [
+    "marCCD",
+    "trigonal",
+    "twin"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/5j23/012132_5j23/data/XZ2_set.001"
+  },
+  {
+   "id": "5jvn",
+   "input": "5jvn/5jvn/data/PPDK-AV2820_w1_3_0001.cbf",
+   "wavelength": 0.97625,
+   "ref": {
+    "sg": "P 6 2 2",
+    "sgno": 177,
+    "cell": [
+     249.43,
+     249.43,
+     84.06,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 2.9
+   },
+   "tags": [
+    "cbf",
+    "hexagonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/5jvn/5jvn/data/PPDK-AV2820_w1_3_0001.cbf"
+  },
+  {
+   "id": "5lzl",
+   "input": "5lzl/pcalad/alad-levoil6_M3S15_1_0001.cbf",
+   "wavelength": 1.04346,
+   "ref": {
+    "sg": "P 31 2 1",
+    "sgno": 152,
+    "cell": [
+     205.561,
+     205.561,
+     199.171,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 3.47
+   },
+   "tags": [
+    "cbf",
+    "trigonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/5lzl/pcalad/alad-levoil6_M3S15_1_0001.cbf"
+  },
+  {
+   "id": "5m17",
+   "input": "5m17/BxGH99_WTDD_HA00AG2801_2_0001.cbf",
+   "wavelength": 0.9795,
+   "ref": {
+    "sg": "I 4",
+    "sgno": 79,
+    "cell": [
+     108.576,
+     108.576,
+     67.746,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.03
+   },
+   "tags": [
+    "cbf",
+    "tetragonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/5m17/BxGH99_WTDD_HA00AG2801_2_0001.cbf"
+  },
+  {
+   "id": "5nw5",
+   "input": "5nw5/5NW5_1_00001.cbf",
+   "wavelength": 0.91863,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     92.14,
+     169.8,
+     390.16,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 6.502
+   },
+   "tags": [
+    "cbf",
+    "orthorhombic",
+    "low-resolution"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/5nw5/5NW5_1_00001.cbf"
+  },
+  {
+   "id": "5reo",
+   "input": "5reo/cbf/Mpro-x0752_1_0001.cbf",
+   "wavelength": 0.9126,
+   "ref": {
+    "sg": "C 1 2 1",
+    "sgno": 5,
+    "cell": [
+     112.39,
+     52.59,
+     44.38,
+     90.0,
+     103.04,
+     90.0
+    ],
+    "dmin": 1.88
+   },
+   "tags": [
+    "cbf",
+    "monoclinic"
+   ],
+   "tiers": {
+    "smoke": "fastest set (10 s): miniCBF, monoclinic"
+   },
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/5reo/cbf/Mpro-x0752_1_0001.cbf"
+  },
+  {
+   "id": "5src",
+   "input": "5src/5src/data/FRS004_15_1_00001.cbf",
+   "wavelength": 0.88557,
+   "ref": {
+    "sg": "P 43",
+    "sgno": 78,
+    "cell": [
+     88.68,
+     88.68,
+     39.23,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.05
+   },
+   "tags": [
+    "cbf",
+    "tetragonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/5src/5src/data/FRS004_15_1_00001.cbf"
+  },
+  {
+   "id": "5uth",
+   "input": "5uth/data/287007e1_0001.img",
+   "wavelength": 1.54178,
+   "ref": {
+    "sg": "P 31 2 1",
+    "sgno": 152,
+    "cell": [
+     69.28,
+     69.28,
+     153.8,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 1.95
+   },
+   "tags": [
+    "smv",
+    "trigonal",
+    "home-source"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/5uth/data/287007e1_0001.img"
+  },
+  {
+   "id": "5vml",
+   "input": "5vml/data/271705c8_x_0001.img",
+   "wavelength": 1.54178,
+   "ref": {
+    "sg": "P 42 21 2",
+    "sgno": 94,
+    "cell": [
+     66.31,
+     66.31,
+     115.26,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.7
+   },
+   "tags": [
+    "smv",
+    "tetragonal",
+    "home-source"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/5vml/data/271705c8_x_0001.img"
+  },
+  {
+   "id": "6cee",
+   "input": "6cee/data/Rachel_AV6_screen_0001.img",
+   "wavelength": 1.54178,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     40.72,
+     44.11,
+     55.91,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.55
+   },
+   "tags": [
+    "smv",
+    "orthorhombic",
+    "home-source"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6cee/data/Rachel_AV6_screen_0001.img"
+  },
+  {
+   "id": "6fid",
+   "input": "6fid/Trypsin_x1_align_2_0001.cbf",
+   "wavelength": 2.0664,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     59.947,
+     64.107,
+     69.694,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 2.2
+   },
+   "tags": [
+    "cbf",
+    "orthorhombic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6fid/Trypsin_x1_align_2_0001.cbf"
+  },
+  {
+   "id": "6fvz",
+   "input": "6fvz/maox215_6fvz/data/maox215_w1_1_0001.cbf",
+   "wavelength": 0.8729,
+   "ref": {
+    "sg": "C 2 2 2",
+    "sgno": 21,
+    "cell": [
+     131.182,
+     222.753,
+     86.482,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.8
+   },
+   "tags": [
+    "cbf",
+    "orthorhombic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6fvz/maox215_6fvz/data/maox215_w1_1_0001.cbf"
+  },
+  {
+   "id": "6fwc",
+   "input": "6fwc/maox225_6fwc/data/maox225_1_00001.cbf",
+   "wavelength": 1.00004,
+   "ref": {
+    "sg": "C 2 2 2",
+    "sgno": 21,
+    "cell": [
+     131.728,
+     222.051,
+     86.293,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.7
+   },
+   "tags": [
+    "cbf",
+    "orthorhombic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6fwc/maox225_6fwc/data/maox225_1_00001.cbf"
+  },
+  {
+   "id": "6h2p_native",
+   "input": "6h2p/ProlMut1MnCAC_6h2p/data/Prol_Mut1_Mn_X1_nat_1_0002.cbf",
+   "wavelength": 0.9184,
+   "ref": {
+    "sg": "C 2 2 21",
+    "sgno": 20,
+    "cell": [
+     103.453,
+     107.075,
+     216.543,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.479
+   },
+   "tags": [
+    "cbf",
+    "orthorhombic",
+    "two-wavelength"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6h2p/ProlMut1MnCAC_6h2p/data/Prol_Mut1_Mn_X1_nat_1_0002.cbf"
+  },
+  {
+   "id": "6h2p_1p89A",
+   "input": "6h2p/ProlMut1MnCAC_6h2p/data/Prol_Mut1_Mn_X_pk1_2_0001.cbf",
+   "wavelength": 1.89317,
+   "ref": {
+    "sg": "C 2 2 21",
+    "sgno": 20,
+    "cell": [
+     103.453,
+     107.075,
+     216.543,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": null
+   },
+   "tags": [
+    "cbf",
+    "orthorhombic",
+    "long-wavelength",
+    "two-wavelength"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6h2p/ProlMut1MnCAC_6h2p/data/Prol_Mut1_Mn_X_pk1_2_0001.cbf"
+  },
+  {
+   "id": "6h5t",
+   "input": "6h5t/6h5t/data/SH3-1_x2_1_001.img",
+   "wavelength": 0.895,
+   "ref": {
+    "sg": "I 4 2 2",
+    "sgno": 97,
+    "cell": [
+     86.792,
+     86.792,
+     141.768,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.689
+   },
+   "tags": [
+    "marCCD",
+    "tetragonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6h5t/6h5t/data/SH3-1_x2_1_001.img"
+  },
+  {
+   "id": "6hv2",
+   "input": "6hv2/6hv2/data/coll_1_master.h5",
+   "wavelength": 0.99987,
+   "ref": {
+    "sg": "P 61 2 2",
+    "sgno": 178,
+    "cell": [
+     68.928,
+     68.928,
+     133.563,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 1.709
+   },
+   "tags": [
+    "h5",
+    "hexagonal"
+   ],
+   "tiers": {
+    "ci": "HDF5, hexagonal P6122"
+   },
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6hv2/6hv2/data/coll_1_master.h5"
+  },
+  {
+   "id": "6hwj",
+   "input": "6hwj/bg3006_2_0001.cbf",
+   "wavelength": 1.0332,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     59.812,
+     96.07,
+     80.252,
+     90.0,
+     106.69,
+     90.0
+    ],
+    "dmin": 1.979
+   },
+   "tags": [
+    "cbf",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6hwj/bg3006_2_0001.cbf"
+  },
+  {
+   "id": "6i3j",
+   "input": "6i3j/6i3j/data/BF19_go_1_0001.img",
+   "wavelength": 0.91841,
+   "ref": {
+    "sg": "F 2 2 2",
+    "sgno": 22,
+    "cell": [
+     134.382,
+     203.846,
+     226.744,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 2.59
+   },
+   "tags": [
+    "marCCD",
+    "orthorhombic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6i3j/6i3j/data/BF19_go_1_0001.img"
+  },
+  {
+   "id": "6iu5",
+   "input": "6iu5/6iu5_VIT1_MBD_Zn/peak/peak_000001.cbf",
+   "wavelength": 1.282,
+   "ref": {
+    "sg": "P 31",
+    "sgno": 144,
+    "cell": [
+     84.942,
+     84.942,
+     98.19,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 2.25
+   },
+   "pinned": true,
+   "tags": [
+    "cbf",
+    "trigonal",
+    "twin"
+   ],
+   "tiers": {
+    "ci": "merohedrally twinnable P31, zinc anomalous peak"
+   },
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6iu5/6iu5_VIT1_MBD_Zn/peak/peak_000001.cbf"
+  },
+  {
+   "id": "6iu6",
+   "input": "6iu6/6iu6_VIT1_MBD_Ni/peak/peak_000001.cbf",
+   "wavelength": 1.485,
+   "ref": {
+    "sg": "P 31",
+    "sgno": 144,
+    "cell": [
+     84.744,
+     84.744,
+     97.398,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 2.9
+   },
+   "pinned": true,
+   "tags": [
+    "cbf",
+    "trigonal",
+    "twin"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6iu6/6iu6_VIT1_MBD_Ni/peak/peak_000001.cbf"
+  },
+  {
+   "id": "6iu8",
+   "input": "6iu8/6iu8_VIT1_MBD_Co/low/low_000001.cbf",
+   "wavelength": 1.648,
+   "ref": {
+    "sg": "P 31",
+    "sgno": 144,
+    "cell": [
+     85.503,
+     85.503,
+     98.355,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 2.7
+   },
+   "tags": [
+    "cbf",
+    "trigonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6iu8/6iu8_VIT1_MBD_Co/low/low_000001.cbf"
+  },
+  {
+   "id": "6iu9",
+   "input": "6iu9/6iu9_VIT1_MBD_Fe/peak/data01_000001.cbf",
+   "wavelength": 1.7401,
+   "ref": {
+    "sg": "P 31",
+    "sgno": 144,
+    "cell": [
+     85.321,
+     85.321,
+     97.573,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 3.0
+   },
+   "pinned": true,
+   "tags": [
+    "cbf",
+    "trigonal",
+    "twin"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6iu9/6iu9_VIT1_MBD_Fe/peak/data01_000001.cbf"
+  },
+  {
+   "id": "6jgi",
+   "input": "6jgi/6jgi/data/00001.img",
+   "wavelength": 0.75,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     50.857,
+     62.403,
+     69.172,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 0.85
+   },
+   "tags": [
+    "marCCD",
+    "orthorhombic"
+   ],
+   "tiers": {
+    "ci": "marCCD, orthorhombic P212121 at 0.75 A"
+   },
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6jgi/6jgi/data/00001.img"
+  },
+  {
+   "id": "6jgj",
+   "input": "6jgj/6jgj/data/000001.cbf",
+   "wavelength": 0.35,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     50.87,
+     62.34,
+     68.85,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 0.77
+   },
+   "tags": [
+    "cbf",
+    "orthorhombic",
+    "cdte"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6jgj/6jgj/data/000001.cbf"
+  },
+  {
+   "id": "6moj",
+   "input": "6moj/A9_1_00001.cbf",
+   "wavelength": 0.97741,
+   "ref": {
+    "sg": "I 41 2 2",
+    "sgno": 98,
+    "cell": [
+     130.418,
+     130.418,
+     293.453,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 2.431
+   },
+   "tags": [
+    "cbf",
+    "tetragonal"
+   ],
+   "tiers": {
+    "ci": "body-centred tetragonal I4122"
+   },
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6moj/A9_1_00001.cbf"
+  },
+  {
+   "id": "6o2h",
+   "input": "6o2h/lys_nitr_10_1_0001.cbf",
+   "wavelength": 0.9768,
+   "ref": {
+    "sg": "P 1",
+    "sgno": 1,
+    "cell": [
+     27.424,
+     32.134,
+     34.513,
+     88.657,
+     108.46,
+     111.877
+    ],
+    "dmin": 1.212
+   },
+   "tags": [
+    "cbf",
+    "triclinic",
+    "diffuse"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6o2h/lys_nitr_10_1_0001.cbf"
+  },
+  {
+   "id": "6oel",
+   "input": "6oel/1449-8_3_001.img",
+   "wavelength": 0.99994,
+   "ref": {
+    "sg": "F 41 3 2",
+    "sgno": 210,
+    "cell": [
+     328.1,
+     328.1,
+     328.1,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 3.1
+   },
+   "tags": [
+    "SMV",
+    "cubic"
+   ],
+   "tiers": {
+    "smoke": "SMV reader (ADSC), cubic F4132"
+   },
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6oel/1449-8_3_001.img"
+  },
+  {
+   "id": "6p8p",
+   "input": "6p8p/14_12_1_0001.cbf",
+   "wavelength": 0.9792,
+   "ref": {
+    "sg": "P 4",
+    "sgno": 75,
+    "cell": [
+     97.525,
+     97.525,
+     60.134,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.635
+   },
+   "tags": [
+    "cbf",
+    "tetragonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6p8p/14_12_1_0001.cbf"
+  },
+  {
+   "id": "6pb3",
+   "input": "6pb3/14_16_1_000001.cbf",
+   "wavelength": 0.97918,
+   "ref": {
+    "sg": "P 6",
+    "sgno": 168,
+    "cell": [
+     100.436,
+     100.436,
+     48.86,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 2.048
+   },
+   "tags": [
+    "cbf",
+    "hexagonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6pb3/14_16_1_000001.cbf"
+  },
+  {
+   "id": "6pxb",
+   "input": "6pxb/TJB1_3_rachel_1_0001.cbf",
+   "wavelength": 0.9792,
+   "pinned": true,
+   "ref": {
+    "sg": "P 32",
+    "sgno": 145,
+    "cell": [
+     64.021,
+     64.021,
+     119.447,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 1.747
+   },
+   "ref_alternatives": [
+    {
+     "sg": "P 32 1 2",
+     "sgno": 153,
+     "why": "The deposition merged in point group 3 (its 55502 unique reflections to 1.747 A are what Laue class -3 holds, twice what -3 1 m would) and refined six chains in P 32. The intensities read point group 312 instead: the three added two-folds correlate at 0.98-0.99, at or above the three-folds nobody disputes (0.98), against 0.37-0.40 for the 321 and 622 operators, POINTLESS on our P1 merge picks P -3 1 m (likelihood 1.000), and the reflections centric in 312 but not in 3 are distributed as centric (+435 nats), which a twin law cannot produce. Against that, the deposited chains pair under the added two-fold at 0.3-0.7 A, more than coordinate error at 1.75 A, and the model tells the two indexings apart (R 0.22 against 0.25), so the two-fold may be a near-exact non-crystallographic one; ZANUDA 1.097 with the deposited model keeps P 32 on our data (three free sets) and the depositor's; the model refined in P 32 1 2 reaches R-free 0.49-0.53 against 0.33-0.37. Neither answer is established, so both are accepted; P 31 1 2, which the data cannot separate from P 32 1 2, is accepted as its hand"
+    }
+   ],
+   "symmetry_evidence": "symmetry/6pxb",
+   "tags": [
+    "cbf",
+    "trigonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6pxb/TJB1_3_rachel_1_0001.cbf"
+  },
+  {
+   "id": "6pxc",
+   "input": "6pxc/TJB6_1_Rachel_1_0001.cbf",
+   "wavelength": 0.9791,
+   "ref": {
+    "sg": "I 2 2 2",
+    "sgno": 23,
+    "cell": [
+     44.19,
+     64.827,
+     87.239,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.6
+   },
+   "tags": [
+    "cbf",
+    "orthorhombic"
+   ],
+   "tiers": {
+    "ci": "body-centred orthorhombic I222"
+   },
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6pxc/TJB6_1_Rachel_1_0001.cbf"
+  },
+  {
+   "id": "6r72",
+   "input": "6r72/V-CK63-8-ld_1_master.h5",
+   "wavelength": 0.98011,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     117.805,
+     110.754,
+     155.615,
+     90.0,
+     93.23,
+     90.0
+    ],
+    "dmin": 3.95
+   },
+   "pinned": true,
+   "tags": [
+    "h5",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6r72/V-CK63-8-ld_1_master.h5"
+  },
+  {
+   "id": "6rlr",
+   "input": "6rlr/_b4_1_master.h5",
+   "wavelength": 0.97949,
+   "ref": {
+    "sg": "P 1",
+    "sgno": 1,
+    "cell": [
+     39.986,
+     39.998,
+     63.643,
+     80.39,
+     76.29,
+     68.15
+    ],
+    "dmin": 2.0
+   },
+   "tags": [
+    "h5",
+    "triclinic",
+    "twin"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6rlr/_b4_1_master.h5"
+  },
+  {
+   "id": "6toc",
+   "input": "6toc/zenodo/dts_1_00001.cbf",
+   "wavelength": 1.00004,
+   "ref": {
+    "sg": "P 42",
+    "sgno": 77,
+    "cell": [
+     31.523,
+     31.523,
+     81.599,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.853
+   },
+   "ref_alternatives": [
+    {
+     "sg": "P 42 2 2",
+     "sgno": 93,
+     "why": "Our reduction and an independent POINTLESS run on our own P1 merge both read point group 422, and the deposited asymmetric unit's two chains are related by the very two-fold the higher group adds, to 0.16 A CA RMSD over 43 residues - coordinate error at 1.85 A. Merging in P 42 2 2 costs 0.0006 in R_meas for 1.75x the multiplicity and correlates better with the deposited model (0.9802 vs 0.9764). The refinement test is NOT unanimous: ZANUDA 1.097 prefers P 42 2 2 on all four data sets tried (ours with three free sets, the depositor's), but R-free favours P 42 2 2 once by 0.008 and P 42 three times by 0.015-0.018, while an independent Refmac 5.8.0431 comparison on a symmetry-consistent free set puts P 42 ahead by 0.004-0.020 depending on cycle count - less than the spread between refinement protocols. Neither answer is established: a pseudo-symmetry too exact for any test we have remains a live explanation, and so does the deposited assignment. Either is accepted"
+    }
+   ],
+   "symmetry_evidence": "symmetry/6toc",
+   "tags": [
+    "cbf",
+    "tetragonal",
+    "twin"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6toc/zenodo/dts_1_00001.cbf"
+  },
+  {
+   "id": "6ttn",
+   "input": "6ttn/6ttn/data/H6H_33_01_hyo_full_1_0001.cbf",
+   "wavelength": 0.9184,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     39.894,
+     79.841,
+     104.701,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.12
+   },
+   "tags": [
+    "cbf",
+    "orthorhombic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6ttn/6ttn/data/H6H_33_01_hyo_full_1_0001.cbf"
+  },
+  {
+   "id": "6u7g",
+   "input": "6u7g/6u7g/data/SNB02_11_8_1_master.h5",
+   "wavelength": 1.03318,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     99.555,
+     98.682,
+     147.525,
+     90.0,
+     104.6,
+     90.0
+    ],
+    "dmin": 2.35
+   },
+   "pinned": true,
+   "tags": [
+    "h5",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6u7g/6u7g/data/SNB02_11_8_1_master.h5"
+  },
+  {
+   "id": "6ukf",
+   "input": "6ukf/6ukf/data/XDC-7_Pn6_000001.cbf",
+   "wavelength": 0.8,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     61.018,
+     37.317,
+     69.027,
+     90.0,
+     109.768,
+     90.0
+    ],
+    "dmin": 1.0
+   },
+   "tags": [
+    "cbf",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6ukf/6ukf/data/XDC-7_Pn6_000001.cbf"
+  },
+  {
+   "id": "6v2r",
+   "input": "6v2r/data/cbx7.248483.hv6_screen_0001.img",
+   "wavelength": 1.54178,
+   "ref": {
+    "sg": "P 41 21 2",
+    "sgno": 92,
+    "cell": [
+     40.193,
+     40.193,
+     83.127,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.6
+   },
+   "tags": [
+    "smv",
+    "tetragonal",
+    "home-source"
+   ],
+   "tiers": {
+    "ci": "home source SMV, strong anomalous signal"
+   },
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6v2r/data/cbx7.248483.hv6_screen_0001.img"
+  },
+  {
+   "id": "6vww",
+   "input": "6vww/IDP51000_6vww/data/m4H11g_00001.cbf",
+   "wavelength": 0.97918,
+   "ref": {
+    "sg": "P 63",
+    "sgno": 173,
+    "cell": [
+     150.539,
+     150.539,
+     111.31,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 2.2
+   },
+   "tags": [
+    "cbf",
+    "hexagonal",
+    "twin"
+   ],
+   "tiers": {
+    "smoke": "merohedral twin, P63"
+   },
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6vww/IDP51000_6vww/data/m4H11g_00001.cbf"
+  },
+  {
+   "id": "6w4h",
+   "input": "6w4h/IDP51000_6W4H/data/idp51000-201-a_1_2_3.001",
+   "wavelength": 0.97872,
+   "ref": {
+    "sg": "P 31 2 1",
+    "sgno": 152,
+    "cell": [
+     167.74,
+     167.74,
+     51.942,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 1.8
+   },
+   "tags": [
+    "marCCD",
+    "trigonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6w4h/IDP51000_6W4H/data/idp51000-201-a_1_2_3.001"
+  },
+  {
+   "id": "6wzo",
+   "input": "6wzo/9_1_1_000001.cbf",
+   "wavelength": 0.97918,
+   "ref": {
+    "sg": "P 1",
+    "sgno": 1,
+    "cell": [
+     43.718,
+     50.061,
+     69.337,
+     106.499,
+     90.094,
+     97.145
+    ],
+    "dmin": 1.42
+   },
+   "tags": [
+    "cbf",
+    "triclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6wzo/9_1_1_000001.cbf"
+  },
+  {
+   "id": "6yqf",
+   "input": "6yqf/6yqf/data/SYCE2TEX12-8_1_0001.cbf",
+   "wavelength": 0.96878,
+   "ref": {
+    "sg": "P 21 21 2",
+    "sgno": 18,
+    "cell": [
+     42.67,
+     59.68,
+     156.49,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 3.327
+   },
+   "tags": [
+    "cbf",
+    "orthorhombic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6yqf/6yqf/data/SYCE2TEX12-8_1_0001.cbf"
+  },
+  {
+   "id": "6z8o",
+   "input": "6z8o/HASE01-gaKr1_w1_1_1_master.h5",
+   "wavelength": 0.9677,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     63.716,
+     97.022,
+     121.318,
+     90.0,
+     104.656,
+     90.0
+    ],
+    "dmin": 2.2
+   },
+   "tags": [
+    "h5",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6z8o/HASE01-gaKr1_w1_1_1_master.h5"
+  },
+  {
+   "id": "6ze4",
+   "input": "6ze4/806/o8_1_0001.cbf",
+   "wavelength": 0.9184,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     93.56,
+     109.88,
+     116.11,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.6
+   },
+   "tags": [
+    "cbf",
+    "orthorhombic"
+   ],
+   "tiers": {
+    "smoke": "known hard: P212121 under-called as P21 since rc168"
+   },
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6ze4/806/o8_1_0001.cbf"
+  },
+  {
+   "id": "7arr",
+   "input": "7arr/PF4N_04D_w1_1_00001.cbf",
+   "wavelength": 0.97626,
+   "ref": {
+    "sg": "P 1",
+    "sgno": 1,
+    "cell": [
+     30.937,
+     32.068,
+     43.087,
+     114.16,
+     91.88,
+     109.86
+    ],
+    "dmin": 1.1
+   },
+   "tags": [
+    "cbf",
+    "triclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/7arr/PF4N_04D_w1_1_00001.cbf"
+  },
+  {
+   "id": "7atg",
+   "input": "7atg/7atg/data/put-2-2.0s_5_00001.cbf",
+   "wavelength": 0.72932,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     17.97,
+     31.02,
+     43.86,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 0.6
+   },
+   "tags": [
+    "cbf",
+    "orthorhombic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/7atg/7atg/data/put-2-2.0s_5_00001.cbf"
+  },
+  {
+   "id": "7bgt",
+   "input": "7bgt/MPMV2243_3_001.img",
+   "wavelength": 0.82657,
+   "ref": {
+    "sg": "P 1",
+    "sgno": 1,
+    "cell": [
+     29.296,
+     67.618,
+     69.716,
+     76.845,
+     83.875,
+     83.645
+    ],
+    "dmin": 1.93
+   },
+   "tags": [
+    "marCCD",
+    "triclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/7bgt/MPMV2243_3_001.img"
+  },
+  {
+   "id": "7brr",
+   "input": "7brr/7brr/data/3C_2_1_master.h5",
+   "wavelength": 0.97919,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     55.45,
+     99.02,
+     59.583,
+     90.0,
+     108.54,
+     90.0
+    ],
+    "dmin": 1.35
+   },
+   "tags": [
+    "h5",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/7brr/7brr/data/3C_2_1_master.h5"
+  },
+  {
+   "id": "7dkp",
+   "input": "7dkp/7dkp/data/LOX1-sree-p1a9-1p2_w1_1_1_master.h5",
+   "wavelength": 0.9677,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     49.84,
+     169.451,
+     49.842,
+     90.0,
+     93.51,
+     90.0
+    ],
+    "dmin": 1.45
+   },
+   "tags": [
+    "h5",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/7dkp/7dkp/data/LOX1-sree-p1a9-1p2_w1_1_1_master.h5"
+  },
+  {
+   "id": "7k1l",
+   "input": "7k1l/IDP52015_7k1l/data/cs1C2eg_00001.cbf",
+   "wavelength": 0.97913,
+   "ref": {
+    "sg": "P 63",
+    "sgno": 173,
+    "cell": [
+     150.83,
+     150.83,
+     110.73,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 2.25
+   },
+   "symmetry_evidence": "symmetry/7k1l",
+   "tags": [
+    "cbf",
+    "hexagonal"
+   ],
+   "tiers": {
+    "smoke": "known hard: screw axis (P6 vs P63)"
+   },
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/7k1l/IDP52015_7k1l/data/cs1C2eg_00001.cbf"
+  },
+  {
+   "id": "7kcn",
+   "input": "7kcn/7kcn/data/ttr_hiuase_1_D1_33_00001.cbf",
+   "wavelength": 1.45901,
+   "ref": {
+    "sg": "P 41 2 2",
+    "sgno": 91,
+    "cell": [
+     67.03,
+     67.03,
+     116.89,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.46
+   },
+   "tags": [
+    "cbf",
+    "tetragonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/7kcn/7kcn/data/ttr_hiuase_1_D1_33_00001.cbf"
+  },
+  {
+   "id": "7l6j",
+   "input": "7l6j/7l6j/data/idp97824-102sm-a_1_1_7.001",
+   "wavelength": 0.97872,
+   "ref": {
+    "sg": "I 41 3 2",
+    "sgno": 214,
+    "cell": [
+     171.693,
+     171.693,
+     171.693,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.78
+   },
+   "tags": [
+    "marCCD",
+    "cubic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/7l6j/7l6j/data/idp97824-102sm-a_1_1_7.001"
+  },
+  {
+   "id": "7l84",
+   "input": "7l84/301_helical_1_0001.cbf",
+   "wavelength": 1.892,
+   "ref": {
+    "sg": "P 43 21 2",
+    "sgno": 96,
+    "cell": [
+     79.344,
+     79.344,
+     37.81,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.7
+   },
+   "tags": [
+    "cbf",
+    "tetragonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/7l84/301_helical_1_0001.cbf"
+  },
+  {
+   "id": "7mzt",
+   "input": "7mzt/7mzt/data/BVG2_Pn3_000001.cbf",
+   "wavelength": 1.0,
+   "ref": {
+    "sg": "P 21 21 2",
+    "sgno": 18,
+    "cell": [
+     113.619,
+     96.989,
+     108.33,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 4.07
+   },
+   "symmetry_evidence": "symmetry/7mzt",
+   "tags": [
+    "cbf",
+    "orthorhombic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/7mzt/7mzt/data/BVG2_Pn3_000001.cbf"
+  },
+  {
+   "id": "7n0i",
+   "input": "7n0i/8_2_1_00001.cbf",
+   "wavelength": 1.00004,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     75.846,
+     131.557,
+     140.048,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 2.2
+   },
+   "tags": [
+    "cbf",
+    "orthorhombic",
+    "tncs"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/7n0i/8_2_1_00001.cbf"
+  },
+  {
+   "id": "7n2s",
+   "input": "7n2s/1449-4_1_00001.cbf",
+   "wavelength": 0.97946,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     83.211,
+     52.789,
+     106.291,
+     90.0,
+     98.278,
+     90.0
+    ],
+    "dmin": 2.37
+   },
+   "tags": [
+    "cbf",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/7n2s/1449-4_1_00001.cbf"
+  },
+  {
+   "id": "7orr",
+   "input": "7orr/7orr/data/Nsp10-VT00022_1_master.h5",
+   "wavelength": 0.97879,
+   "ref": {
+    "sg": "I 21 3",
+    "sgno": 199,
+    "cell": [
+     105.88,
+     105.88,
+     105.88,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.79
+   },
+   "symmetry_evidence": "symmetry/7orr",
+   "tags": [
+    "h5",
+    "cubic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/7orr/7orr/data/Nsp10-VT00022_1_master.h5"
+  },
+  {
+   "id": "7os3",
+   "input": "7os3/pos2_1/pos2_1_00001.cbf",
+   "wavelength": 2.0664,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     78.15,
+     91.05,
+     105.84,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 2.177
+   },
+   "tags": [
+    "cbf",
+    "orthorhombic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/7os3/pos2_1/pos2_1_00001.cbf"
+  },
+  {
+   "id": "7ph1",
+   "input": "7ph1/7ph1/data/9_1_0001.cbf",
+   "wavelength": 0.9184,
+   "ref": {
+    "sg": "I 2 2 2",
+    "sgno": 23,
+    "cell": [
+     74.975,
+     81.289,
+     124.248,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.18
+   },
+   "tags": [
+    "cbf",
+    "orthorhombic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/7ph1/7ph1/data/9_1_0001.cbf"
+  },
+  {
+   "id": "7pq7",
+   "input": "7pq7/7pq7/data/1436_p52_A3_1_1_00001.cbf",
+   "wavelength": 0.9789,
+   "ref": {
+    "sg": "C 1 2 1",
+    "sgno": 5,
+    "cell": [
+     120.88,
+     51.73,
+     75.54,
+     90.0,
+     125.14,
+     90.0
+    ],
+    "dmin": 1.55
+   },
+   "tags": [
+    "cbf",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/7pq7/7pq7/data/1436_p52_A3_1_1_00001.cbf"
+  },
+  {
+   "id": "7qij",
+   "input": "7qij/907/dg046_2_data_1_00001.cbf",
+   "wavelength": 0.97625,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     143.46,
+     324.92,
+     369.38,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 4.1
+   },
+   "tags": [
+    "cbf",
+    "orthorhombic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/7qij/907/dg046_2_data_1_00001.cbf"
+  },
+  {
+   "id": "7qis",
+   "input": "7qis/7qis/data/Chymo_Dfe_x1_2_0001.cbf",
+   "wavelength": 0.9184,
+   "ref": {
+    "sg": "P 61",
+    "sgno": 169,
+    "cell": [
+     100.269,
+     100.269,
+     206.215,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 1.83
+   },
+   "tags": [
+    "cbf",
+    "hexagonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/7qis/7qis/data/Chymo_Dfe_x1_2_0001.cbf"
+  },
+  {
+   "id": "7ris",
+   "input": "7ris/7ris/data/GLVase_Ca_we21108b7b_1_2_2.001_master.h5",
+   "wavelength": 1.03329,
+   "ref": {
+    "sg": "P 32 2 1",
+    "sgno": 154,
+    "cell": [
+     44.54,
+     44.54,
+     189.95,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 1.72
+   },
+   "pinned": true,
+   "tags": [
+    "h5",
+    "trigonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/7ris/7ris/data/GLVase_Ca_we21108b7b_1_2_2.001_master.h5"
+  },
+  {
+   "id": "7rji",
+   "input": "7rji/7rji/data/DD3_00000.cbf",
+   "wavelength": 1.45859,
+   "ref": {
+    "sg": "H 3 2",
+    "sgno": 155,
+    "cell": [
+     83.036,
+     83.036,
+     124.83,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 1.71
+   },
+   "tags": [
+    "cbf",
+    "trigonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/7rji/7rji/data/DD3_00000.cbf"
+  },
+  {
+   "id": "7t5t",
+   "input": "7t5t/A1_2_00001.cbf",
+   "wavelength": 0.97892,
+   "ref": {
+    "sg": "P 42 21 2",
+    "sgno": 94,
+    "cell": [
+     95.309,
+     95.309,
+     104.915,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.35
+   },
+   "pinned": true,
+   "tags": [
+    "cbf",
+    "tetragonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/7t5t/A1_2_00001.cbf"
+  },
+  {
+   "id": "7tcd",
+   "input": "7tcd/7tcd/data/col_1_master.h5",
+   "wavelength": 0.99987,
+   "ref": {
+    "sg": "C 1 2 1",
+    "sgno": 5,
+    "cell": [
+     138.504,
+     47.902,
+     78.068,
+     90.0,
+     107.56,
+     90.0
+    ],
+    "dmin": 1.7
+   },
+   "tags": [
+    "h5",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/7tcd/7tcd/data/col_1_master.h5"
+  },
+  {
+   "id": "7yzx",
+   "input": "7yzx/7yzx/data/783-1_1_0001.cbf",
+   "wavelength": 0.96864,
+   "ref": {
+    "sg": "P 63 2 2",
+    "sgno": 182,
+    "cell": [
+     169.42,
+     169.42,
+     141.83,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 1.9
+   },
+   "tags": [
+    "cbf",
+    "hexagonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/7yzx/7yzx/data/783-1_1_0001.cbf"
+  },
+  {
+   "id": "8a1a",
+   "input": "8a1a/L1F11v1_8a1a/data/L1-F11-v1_9ly1_D06_01_2_master.h5",
+   "wavelength": 1.0,
+   "ref": {
+    "sg": "P 65",
+    "sgno": 170,
+    "cell": [
+     191.866,
+     191.866,
+     122.409,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 2.05
+   },
+   "tags": [
+    "h5",
+    "hexagonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8a1a/L1F11v1_8a1a/data/L1-F11-v1_9ly1_D06_01_2_master.h5"
+  },
+  {
+   "id": "8agq",
+   "input": "8agq/8agq_zip_8AGQ/data/coll_1_00001.cbf",
+   "wavelength": 1.0,
+   "ref": {
+    "sg": "C 1 2 1",
+    "sgno": 5,
+    "cell": [
+     89.948,
+     55.447,
+     54.787,
+     90.0,
+     113.55,
+     90.0
+    ],
+    "dmin": 1.093
+   },
+   "tags": [
+    "cbf",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8agq/8agq_zip_8AGQ/data/coll_1_00001.cbf"
+  },
+  {
+   "id": "8dqb",
+   "input": "8dqb/KloxA_17380_a_B1-Apo_I23_Form_8dqb/data/PSL-1405_653_master.h5",
+   "wavelength": 0.97856,
+   "ref": {
+    "sg": "I 2 3",
+    "sgno": 197,
+    "cell": [
+     164.124,
+     164.124,
+     164.124,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 2.5
+   },
+   "tags": [
+    "h5",
+    "cubic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8dqb/KloxA_17380_a_B1-Apo_I23_Form_8dqb/data/PSL-1405_653_master.h5"
+  },
+  {
+   "id": "8dyz",
+   "input": "8dyz/lys_1_2_0001.cbf",
+   "wavelength": 0.9768,
+   "ref": {
+    "sg": "P 43 21 2",
+    "sgno": 96,
+    "cell": [
+     79.632,
+     79.632,
+     38.296,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.272
+   },
+   "tags": [
+    "cbf",
+    "tetragonal",
+    "diffuse"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8dyz/lys_1_2_0001.cbf"
+  },
+  {
+   "id": "8dz7",
+   "input": "8dz7/lys_rt_2_38_0001.cbf",
+   "wavelength": 0.976,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     30.486,
+     56.401,
+     73.852,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.34
+   },
+   "tags": [
+    "cbf",
+    "orthorhombic",
+    "diffuse"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8dz7/lys_rt_2_38_0001.cbf"
+  },
+  {
+   "id": "8egn",
+   "input": "8egn/PsaeA_00137_b_B5-az13643701_8egn/data/FKC8_4_0001.cbf",
+   "wavelength": 1.1807,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     71.69,
+     75.16,
+     109.79,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.95
+   },
+   "tags": [
+    "cbf",
+    "orthorhombic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8egn/PsaeA_00137_b_B5-az13643701_8egn/data/FKC8_4_0001.cbf"
+  },
+  {
+   "id": "8iya",
+   "input": "8iya/8iya/data/11_1_master.h5",
+   "wavelength": 0.97918,
+   "ref": {
+    "sg": "C 1 2 1",
+    "sgno": 5,
+    "cell": [
+     102.747,
+     50.077,
+     109.248,
+     90.0,
+     91.754,
+     90.0
+    ],
+    "dmin": 2.43
+   },
+   "tags": [
+    "h5",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8iya/8iya/data/11_1_master.h5"
+  },
+  {
+   "id": "8k1g",
+   "input": "8k1g/8k1g/data/KP02_0001.cbf",
+   "wavelength": 0.97942,
+   "ref": {
+    "sg": "I 4 2 2",
+    "sgno": 97,
+    "cell": [
+     182.01,
+     182.01,
+     80.71,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 2.09
+   },
+   "tags": [
+    "cbf",
+    "tetragonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8k1g/8k1g/data/KP02_0001.cbf"
+  },
+  {
+   "id": "8oic",
+   "input": "8oic/8oic/data/_b20_1_master.h5",
+   "wavelength": 0.9795,
+   "ref": {
+    "sg": "P 1",
+    "sgno": 1,
+    "cell": [
+     73.055,
+     94.665,
+     120.589,
+     105.081,
+     89.959,
+     93.826
+    ],
+    "dmin": 2.8
+   },
+   "tags": [
+    "h5",
+    "triclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8oic/8oic/data/_b20_1_master.h5"
+  },
+  {
+   "id": "8owm",
+   "input": "8owm/p13x4_1_00001.cbf.gz",
+   "wavelength": 0.97625,
+   "ref": {
+    "sg": "P 1",
+    "sgno": 1,
+    "cell": [
+     95.544,
+     95.629,
+     95.841,
+     90.416,
+     93.59,
+     117.775
+    ],
+    "dmin": 1.7
+   },
+   "tags": [
+    "cbf",
+    "triclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8owm/p13x4_1_00001.cbf.gz"
+  },
+  {
+   "id": "8pqd",
+   "input": "8pqd/8pqd/data/11AT05_w1_1_1_master.h5",
+   "wavelength": 0.9677,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     59.39,
+     59.37,
+     192.89,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.5
+   },
+   "tags": [
+    "h5",
+    "orthorhombic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8pqd/8pqd/data/11AT05_w1_1_1_master.h5"
+  },
+  {
+   "id": "8qaw",
+   "input": "8qaw/p18x3/p18x3_1_00001.cbf.gz",
+   "wavelength": 0.97625,
+   "ref": {
+    "sg": "H 3",
+    "sgno": 146,
+    "cell": [
+     137.68,
+     137.68,
+     265.907,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 1.55
+   },
+   "tags": [
+    "cbf",
+    "trigonal",
+    "long-axis"
+   ],
+   "tiers": {
+    "ci": "large: 3600 frames of cbf.gz, rhombohedral H3, 266 A axis"
+   },
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8qaw/p18x3/p18x3_1_00001.cbf.gz"
+  },
+  {
+   "id": "8qj5",
+   "input": "8qj5/8qj5/data/Lcsbc3_1_2_00001.cbf",
+   "wavelength": 1.0,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     57.61,
+     100.63,
+     77.93,
+     90.0,
+     96.06,
+     90.0
+    ],
+    "dmin": 1.63
+   },
+   "tags": [
+    "cbf",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8qj5/8qj5/data/Lcsbc3_1_2_00001.cbf"
+  },
+  {
+   "id": "8qq7",
+   "input": "8qq7/cbf/SpNox-Sp49-B3-B_088_1_0001.cbf",
+   "wavelength": 0.966,
+   "ref": {
+    "sg": "P 64 2 2",
+    "sgno": 181,
+    "cell": [
+     145.967,
+     145.967,
+     153.619,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 3.62
+   },
+   "tags": [
+    "cbf",
+    "hexagonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8qq7/cbf/SpNox-Sp49-B3-B_088_1_0001.cbf"
+  },
+  {
+   "id": "8r5r",
+   "input": "8r5r/8r5r/data/D5-33805_1_1_master.h5",
+   "wavelength": 0.8856,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     91.74,
+     132.91,
+     137.5,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 3.08
+   },
+   "tags": [
+    "h5",
+    "orthorhombic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8r5r/8r5r/data/D5-33805_1_1_master.h5"
+  },
+  {
+   "id": "8rud",
+   "input": "8rud/p08x03_1_00001.cbf.gz",
+   "wavelength": 0.97626,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     78.066,
+     91.386,
+     114.547,
+     90.0,
+     96.9,
+     90.0
+    ],
+    "dmin": 2.1
+   },
+   "tags": [
+    "cbf",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8rud/p08x03_1_00001.cbf.gz"
+  },
+  {
+   "id": "8s38",
+   "input": "8s38/MX733_2_00001.cbf",
+   "wavelength": 0.97626,
+   "ref": {
+    "sg": "I 21 21 21",
+    "sgno": 24,
+    "cell": [
+     95.368,
+     163.1,
+     219.023,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.89
+   },
+   "symmetry_evidence": "symmetry/8s38",
+   "tags": [
+    "cbf",
+    "orthorhombic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8s38/MX733_2_00001.cbf"
+  },
+  {
+   "id": "8sa8",
+   "input": "8sa8/KlaeA_00906_a_B1-PLP_8sa8/data/PSL-0412_255_master.h5",
+   "wavelength": 0.97949,
+   "ref": {
+    "sg": "I 1 2 1",
+    "sgno": 5,
+    "cell": [
+     87.887,
+     131.544,
+     165.363,
+     90.0,
+     104.48,
+     90.0
+    ],
+    "dmin": 1.3
+   },
+   "tags": [
+    "h5",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8sa8/KlaeA_00906_a_B1-PLP_8sa8/data/PSL-0412_255_master.h5"
+  },
+  {
+   "id": "8sqo",
+   "input": "8sqo/BrabA_00028_a_A1-Mg_8sqo/data/PSL-1801_942_master.h5",
+   "wavelength": 0.97949,
+   "ref": {
+    "sg": "P 4 3 2",
+    "sgno": 207,
+    "cell": [
+     112.91,
+     112.91,
+     112.91,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.55
+   },
+   "tags": [
+    "h5",
+    "cubic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8sqo/BrabA_00028_a_A1-Mg_8sqo/data/PSL-1801_942_master.h5"
+  },
+  {
+   "id": "8sqq",
+   "input": "8sqq/BrabA_00028_a_A1-Apo_8sqq/data/PSL-1810_965_master.h5",
+   "wavelength": 0.97949,
+   "ref": {
+    "sg": "F 4 3 2",
+    "sgno": 209,
+    "cell": [
+     171.52,
+     171.52,
+     171.52,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 2.25
+   },
+   "tags": [
+    "h5",
+    "cubic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8sqq/BrabA_00028_a_A1-Apo_8sqq/data/PSL-1810_965_master.h5"
+  },
+  {
+   "id": "8sqt",
+   "input": "8sqt/BrabA_00028_a_A1-Fe_8sqt/data/PSL-1812_971_master.h5",
+   "wavelength": 0.97949,
+   "ref": {
+    "sg": "F 4 3 2",
+    "sgno": 209,
+    "cell": [
+     170.72,
+     170.72,
+     170.72,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 2.2
+   },
+   "tags": [
+    "h5",
+    "cubic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8sqt/BrabA_00028_a_A1-Fe_8sqt/data/PSL-1812_971_master.h5"
+  },
+  {
+   "id": "8t7r",
+   "input": "8t7r/8t7r/data/GREEN-04_Pn5_000001.cbf",
+   "wavelength": 1.0,
+   "ref": {
+    "sg": "C 1 2 1",
+    "sgno": 5,
+    "cell": [
+     357.076,
+     259.582,
+     255.361,
+     90.0,
+     133.13,
+     90.0
+    ],
+    "dmin": 3.84
+   },
+   "tags": [
+    "cbf",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8t7r/8t7r/data/GREEN-04_Pn5_000001.cbf"
+  },
+  {
+   "id": "8tha",
+   "input": "8tha/1TEL_double_helix_8tha/data/A3_1_00001.cbf",
+   "wavelength": 0.97946,
+   "ref": {
+    "sg": "P 64",
+    "sgno": 172,
+    "cell": [
+     69.16,
+     69.16,
+     29.13,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 1.68
+   },
+   "tags": [
+    "cbf",
+    "hexagonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8tha/1TEL_double_helix_8tha/data/A3_1_00001.cbf"
+  },
+  {
+   "id": "8tyy",
+   "input": "8tyy/CPS_2_1_000001.cbf",
+   "wavelength": 0.97918,
+   "ref": {
+    "sg": "F 4 3 2",
+    "sgno": 209,
+    "cell": [
+     214.891,
+     214.891,
+     214.891,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.68
+   },
+   "tags": [
+    "cbf",
+    "cubic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8tyy/CPS_2_1_000001.cbf"
+  },
+  {
+   "id": "8u0i",
+   "input": "8u0i/8u0i/data/dI-2-05a_4_00001.cbf",
+   "wavelength": 1.00004,
+   "ref": {
+    "sg": "P 43 21 2",
+    "sgno": 96,
+    "cell": [
+     50.317,
+     50.317,
+     90.596,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.541
+   },
+   "tags": [
+    "cbf",
+    "tetragonal"
+   ],
+   "tiers": {
+    "ci": "miniCBF, tetragonal P43212"
+   },
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8u0i/8u0i/data/dI-2-05a_4_00001.cbf"
+  },
+  {
+   "id": "8v4o",
+   "input": "8v4o/CaalA_00629_a_FS11-AMP_8v4o/data/PSL-1602_2180_master.h5",
+   "wavelength": 0.97949,
+   "ref": {
+    "sg": "P 61 2 2",
+    "sgno": 178,
+    "cell": [
+     139.46,
+     139.46,
+     544.99,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 2.7
+   },
+   "tags": [
+    "h5",
+    "hexagonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8v4o/CaalA_00629_a_FS11-AMP_8v4o/data/PSL-1602_2180_master.h5"
+  },
+  {
+   "id": "8xbp",
+   "input": "8xbp/8xbp/data/puck2872_3_1_master.h5",
+   "wavelength": 0.97856,
+   "ref": {
+    "sg": "C 1 2 1",
+    "sgno": 5,
+    "cell": [
+     148.29,
+     50.78,
+     60.21,
+     90.0,
+     92.33,
+     90.0
+    ],
+    "dmin": 1.99
+   },
+   "ref_override": {
+    "cell": [
+     148.736,
+     51.777,
+     60.181,
+     90.0,
+     92.36,
+     90.0
+    ]
+   },
+   "ref_override_why": "the uploaded sweep is a different crystal from the one the deposited cell describes: master data_collection_date 2023-06-21, deposited _diffrn_detector.pdbx_collection_date 2023-06-23, and the deposited b = 50.78 is 2.0% from the b these images give. The override is the cell DIALS 3.29 indexes de novo on this master, b = 51.777(11); the deposited space group and d_min are kept",
+   "tags": [
+    "h5",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8xbp/8xbp/data/puck2872_3_1_master.h5"
+  },
+  {
+   "id": "8xte",
+   "input": "8xte/1101/G2_1_00001.cbf",
+   "wavelength": 0.97853,
+   "ref": {
+    "sg": "P 32",
+    "sgno": 145,
+    "cell": [
+     208.77,
+     208.77,
+     67.22,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 1.99
+   },
+   "ref_alternatives": [
+    {
+     "sg": "P 31 2 1",
+     "sgno": 152,
+     "why": "The evidence favours the higher group here. The twin-immune centric zone of the added two-folds - reflections the higher group makes centric, which are their own twin mates and so cannot be made to read centric by a merohedral twin law - gives <|E^2-1|> = 0.946 +/- 0.012 against a centric expectation of 0.968 and an acentric 0.736, at +707 nats. Re-refinement on a shared free set with the twin law removed from both sides favours P 3_2 2 1 (0.2177/0.2322) over P 3_2 (0.2460/0.2612), and the deposited entry's published R values reproduce only with an undeclared twin law h,-h-k,-l at alpha = 0.50, which is itself a 321-symmetric target. No refinement R can close the question in principle, because a merohedral twin at exactly alpha = 0.5 and true 321 predict identical intensities; the case rests on the centric zone. ZANUDA 1.097 keeps P 32: the deposited chains are 6.1 A from the 321 symmetry and refine to R-free 0.54-0.57 in P 32 2 1; the deposited model gives the higher group no support. Both answers are accepted, neither established"
+    }
+   ],
+   "symmetry_evidence": "symmetry/8xte",
+   "tags": [
+    "cbf",
+    "trigonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8xte/1101/G2_1_00001.cbf"
+  },
+  {
+   "id": "8xtf",
+   "input": "8xtf/1102/puck03_12_1_master.h5",
+   "wavelength": 0.97918,
+   "ref": {
+    "sg": "H 3 2",
+    "sgno": 155,
+    "cell": [
+     211.75,
+     211.75,
+     67.42,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 2.13
+   },
+   "tags": [
+    "h5",
+    "trigonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8xtf/1102/puck03_12_1_master.h5"
+  },
+  {
+   "id": "8xtg",
+   "input": "8xtg/1100/mpag15_1_00001.cbf",
+   "wavelength": 0.97853,
+   "ref": {
+    "sg": "P 32",
+    "sgno": 145,
+    "cell": [
+     199.54,
+     199.54,
+     67.15,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 2.0
+   },
+   "ref_alternatives": [
+    {
+     "sg": "P 31 2 1",
+     "sgno": 152,
+     "why": "The evidence favours the DEPOSITION here, and this row must not be read as the 8xte one. Every correlation-based instrument we have - our own operator correlations, POINTLESS (0.85 on our P1 merge) - reads point group 321, but our own twin-immune centric-zone test, the only one that separates real symmetry from pseudo-symmetry, read <|E^2-1|> = 0.869 at -44.9 nats against the promotion when it assumed an untwinned zone; read at the fraction of the crystal's other twin laws (rc174) it now favours the promotion, with an L-test twin fraction of 0.20-0.26. Whether this crystal is partially twinned or purely pseudo-symmetric is not established. ZANUDA 1.097 prefers P 32 2 1 on all four data sets (model within 1.2 A of it), while R-free favours P 32 by 0.006-0.019 on each. Both answers are accepted, the deposition being the better supported"
+    }
+   ],
+   "symmetry_evidence": "symmetry/8xtg",
+   "tags": [
+    "cbf",
+    "trigonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8xtg/1100/mpag15_1_00001.cbf"
+  },
+  {
+   "id": "8y74",
+   "input": "8y74/1_1/1_1_master.h5",
+   "wavelength": 0.97918,
+   "ref": {
+    "sg": "C 1 2 1",
+    "sgno": 5,
+    "cell": [
+     125.782,
+     76.553,
+     87.143,
+     90.0,
+     92.449,
+     90.0
+    ],
+    "dmin": 1.9
+   },
+   "tags": [
+    "h5",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8y74/1_1/1_1_master.h5"
+  },
+  {
+   "id": "8ys9",
+   "input": "8ys9/8YS9_xray-data_8ys9/data/SDS_09_18112_master.h5",
+   "wavelength": 0.97957,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     71.04,
+     77.68,
+     83.16,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.46
+   },
+   "tags": [
+    "h5",
+    "orthorhombic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8ys9/8YS9_xray-data_8ys9/data/SDS_09_18112_master.h5"
+  },
+  {
+   "id": "9b22",
+   "input": "9b22/KlpnC_20447_a_B1-AR6-AMP_9b22/data/PSL-1011_1580_master.h5",
+   "wavelength": 0.97856,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     39.826,
+     92.659,
+     57.716,
+     90.0,
+     91.68,
+     90.0
+    ],
+    "dmin": 1.3
+   },
+   "tags": [
+    "h5",
+    "monoclinic"
+   ],
+   "tiers": {
+    "ci": "HDF5, monoclinic P21 at 1.1 A"
+   },
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9b22/KlpnC_20447_a_B1-AR6-AMP_9b22/data/PSL-1011_1580_master.h5"
+  },
+  {
+   "id": "9bn8",
+   "input": "9bn8/EscoA_17938_a_AE1-UMA-A1AQS_9bn8/data/PSL-0401_8296_master.h5",
+   "wavelength": 0.97856,
+   "ref": {
+    "sg": "P 41",
+    "sgno": 76,
+    "cell": [
+     65.488,
+     65.488,
+     134.764,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.35
+   },
+   "tags": [
+    "h5",
+    "tetragonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9bn8/EscoA_17938_a_AE1-UMA-A1AQS_9bn8/data/PSL-0401_8296_master.h5"
+  },
+  {
+   "id": "9c18",
+   "input": "9c18/BLVRB-2_5217_master.h5",
+   "wavelength": 0.9201,
+   "ref": {
+    "sg": "P 1",
+    "sgno": 1,
+    "cell": [
+     41.94,
+     41.977,
+     60.212,
+     84.11,
+     87.24,
+     63.66
+    ],
+    "dmin": 1.9
+   },
+   "tags": [
+    "h5",
+    "triclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9c18/BLVRB-2_5217_master.h5"
+  },
+  {
+   "id": "9chw",
+   "input": "9chw/D1.001",
+   "wavelength": 0.97872,
+   "ref": {
+    "sg": "P 61",
+    "sgno": 169,
+    "cell": [
+     98.686,
+     98.686,
+     82.062,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 2.16
+   },
+   "tags": [
+    "marCCD",
+    "hexagonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9chw/D1.001"
+  },
+  {
+   "id": "9crw",
+   "input": "9crw/data_9crw/data/Kip3-475-22-2_master.h5",
+   "wavelength": 0.95299,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     83.96,
+     104.57,
+     118.78,
+     90.0,
+     93.37,
+     90.0
+    ],
+    "dmin": 2.49
+   },
+   "tags": [
+    "h5",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9crw/data_9crw/data/Kip3-475-22-2_master.h5"
+  },
+  {
+   "id": "9e2t",
+   "input": "9e2t/ga026f4b-1_5_00001.cbf",
+   "wavelength": 0.97946,
+   "ref": {
+    "sg": "P 1",
+    "sgno": 1,
+    "cell": [
+     75.499,
+     78.082,
+     101.219,
+     94.63,
+     103.39,
+     114.55
+    ],
+    "dmin": 2.28
+   },
+   "tags": [
+    "cbf",
+    "triclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9e2t/ga026f4b-1_5_00001.cbf"
+  },
+  {
+   "id": "9ea5",
+   "input": "9ea5/K4_1_00001.cbf",
+   "wavelength": 0.97946,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     65.868,
+     73.064,
+     98.399,
+     90.0,
+     108.725,
+     90.0
+    ],
+    "dmin": 2.0
+   },
+   "tags": [
+    "cbf",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9ea5/K4_1_00001.cbf"
+  },
+  {
+   "id": "9fcg",
+   "input": "9fcg/IBCH-15-p02x06_2_00001.cbf.gz",
+   "wavelength": 0.97626,
+   "ref": {
+    "sg": "P 4",
+    "sgno": 75,
+    "cell": [
+     87.79,
+     87.79,
+     35.633,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.54
+   },
+   "tags": [
+    "cbf",
+    "tetragonal"
+   ],
+   "tiers": {
+    "smoke": "cbf.gz reader, pure 4-fold"
+   },
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9fcg/IBCH-15-p02x06_2_00001.cbf.gz"
+  },
+  {
+   "id": "9fhc",
+   "input": "9fhc/te/te312_2_001.img",
+   "wavelength": 1.0,
+   "ref": {
+    "sg": "I 2 3",
+    "sgno": 197,
+    "cell": [
+     227.46,
+     227.46,
+     227.46,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 2.2
+   },
+   "tags": [
+    "marCCD",
+    "cubic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9fhc/te/te312_2_001.img"
+  },
+  {
+   "id": "9gdj",
+   "input": "9gdj/slh34_w1_1_1_master.h5",
+   "wavelength": 0.8856,
+   "ref": {
+    "sg": "P 41 21 2",
+    "sgno": 92,
+    "cell": [
+     123.92,
+     123.92,
+     126.44,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.47
+   },
+   "tags": [
+    "h5",
+    "tetragonal",
+    "cdte"
+   ],
+   "tiers": {
+    "ci": "CdTe detector (HDF5), 1.4 A, about 100 s"
+   },
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9gdj/slh34_w1_1_1_master.h5"
+  },
+  {
+   "id": "9gjx",
+   "input": "9gjx/BlNTR_9gjx/data/SC6_1_master.h5",
+   "wavelength": 0.9795,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     76.776,
+     115.807,
+     103.807,
+     90.0,
+     110.29,
+     90.0
+    ],
+    "dmin": 2.4
+   },
+   "tags": [
+    "h5",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9gjx/BlNTR_9gjx/data/SC6_1_master.h5"
+  },
+  {
+   "id": "9gqg",
+   "input": "9gqg/MX-2555/FKBP51-MSP500-A-5522-11_1_3094759/FKBP51-MSP500-A-5522-11_1_1_master.h5",
+   "wavelength": 0.87313,
+   "ref": {
+    "sg": "P 32 2 1",
+    "sgno": 154,
+    "cell": [
+     48.157,
+     48.157,
+     188.036,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 2.0
+   },
+   "tags": [
+    "h5",
+    "trigonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9gqg/MX-2555/FKBP51-MSP500-A-5522-11_1_3094759/FKBP51-MSP500-A-5522-11_1_1_master.h5"
+  },
+  {
+   "id": "9hnc",
+   "input": "9hnc/asp_7_00001.cbf",
+   "wavelength": 0.72931,
+   "ref": {
+    "sg": "P 1 2 1",
+    "sgno": 3,
+    "cell": [
+     123.764,
+     123.645,
+     187.679,
+     90.0,
+     90.063,
+     90.0
+    ],
+    "dmin": 1.879
+   },
+   "symmetry_evidence": "symmetry/9hnc",
+   "tags": [
+    "cbf",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9hnc/asp_7_00001.cbf"
+  },
+  {
+   "id": "9hs7",
+   "input": "9hs7/9hs7/data/B28X1_1_0001.cbf",
+   "wavelength": 0.97926,
+   "ref": {
+    "sg": "P 65",
+    "sgno": 170,
+    "cell": [
+     65.44,
+     65.44,
+     88.77,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 1.698
+   },
+   "tags": [
+    "cbf",
+    "hexagonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9hs7/9hs7/data/B28X1_1_0001.cbf"
+  },
+  {
+   "id": "9i0a",
+   "input": "9i0a/carm1END468_9i0a_tar_9I0A/data/X151B1_1_master.h5",
+   "wavelength": 0.97857,
+   "ref": {
+    "sg": "P 21 21 2",
+    "sgno": 18,
+    "cell": [
+     75.237,
+     98.676,
+     208.551,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 2.22
+   },
+   "tags": [
+    "h5",
+    "orthorhombic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9i0a/carm1END468_9i0a_tar_9I0A/data/X151B1_1_master.h5"
+  },
+  {
+   "id": "9i80",
+   "input": "9i80/20230422-PX1-LecA_RO5-5315-1/LecA-RO5_1_master.h5",
+   "wavelength": 0.97856,
+   "ref": {
+    "sg": "P 41",
+    "sgno": 76,
+    "cell": [
+     81.214,
+     81.214,
+     165.029,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.95
+   },
+   "tags": [
+    "h5",
+    "tetragonal",
+    "twin"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9i80/20230422-PX1-LecA_RO5-5315-1/LecA-RO5_1_master.h5"
+  },
+  {
+   "id": "9ig7",
+   "input": "9ig7/9IG7/data/KOD-P596-G2_3_00001.cbf",
+   "wavelength": 0.97626,
+   "ref": {
+    "sg": "P 21 21 2",
+    "sgno": 18,
+    "cell": [
+     111.472,
+     153.471,
+     69.03,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 2.6
+   },
+   "tags": [
+    "cbf",
+    "orthorhombic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9ig7/9IG7/data/KOD-P596-G2_3_00001.cbf"
+  },
+  {
+   "id": "9ih9",
+   "input": "9ih9/run_01_05_datacollection_9IH9/data/design-Xinjian-P1Thro-4_1_5_1_master.h5",
+   "wavelength": 0.9677,
+   "ref": {
+    "sg": "C 1 2 1",
+    "sgno": 5,
+    "cell": [
+     78.758,
+     133.933,
+     82.32,
+     90.0,
+     101.356,
+     90.0
+    ],
+    "dmin": 1.7
+   },
+   "tags": [
+    "h5",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9ih9/run_01_05_datacollection_9IH9/data/design-Xinjian-P1Thro-4_1_5_1_master.h5"
+  },
+  {
+   "id": "9jq9",
+   "input": "9jq9/pfplrxdata_9JQ9/data/lp13_001.cbf",
+   "wavelength": 1.3477,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     48.551,
+     50.499,
+     78.571,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.9
+   },
+   "tags": [
+    "cbf",
+    "orthorhombic",
+    "home-source"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9jq9/pfplrxdata_9JQ9/data/lp13_001.cbf"
+  },
+  {
+   "id": "9jzo",
+   "input": "9jzo/JS_35P2_C3-002_diffraction_files_9JZO/data/JS_35P2_C3-002_0001.cbf",
+   "wavelength": 0.97942,
+   "ref": {
+    "sg": "P 1",
+    "sgno": 1,
+    "cell": [
+     41.63,
+     43.1,
+     54.2,
+     112.97,
+     90.11,
+     118.18
+    ],
+    "dmin": 1.4
+   },
+   "tags": [
+    "cbf",
+    "triclinic"
+   ],
+   "tiers": {
+    "smoke": "triclinic P1",
+    "ci": "triclinic P1"
+   },
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9jzo/JS_35P2_C3-002_diffraction_files_9JZO/data/JS_35P2_C3-002_0001.cbf"
+  },
+  {
+   "id": "9khr",
+   "input": "9khr/PfPlrx-DTT-9KHR/data-PfPlrx-DTT-9KHR/ods1467-lp13D1-01001.mccd",
+   "wavelength": 0.97893,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     48.704,
+     50.31,
+     78.018,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 2.0
+   },
+   "tags": [
+    "marCCD",
+    "orthorhombic"
+   ],
+   "tiers": {
+    "smoke": "marCCD reader (.mccd), fast",
+    "ci": "marCCD reader (.mccd)"
+   },
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9khr/PfPlrx-DTT-9KHR/data-PfPlrx-DTT-9KHR/ods1467-lp13D1-01001.mccd"
+  },
+  {
+   "id": "9mh4",
+   "input": "9mh4/KlaeA_00150_a_B1_9mh4/data/PSL-0501_2719_master.h5",
+   "wavelength": 0.97856,
+   "ref": {
+    "sg": "P 21 3",
+    "sgno": 198,
+    "cell": [
+     138.65,
+     138.65,
+     138.65,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 3.05
+   },
+   "tags": [
+    "h5",
+    "cubic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9mh4/KlaeA_00150_a_B1_9mh4/data/PSL-0501_2719_master.h5"
+  },
+  {
+   "id": "9min",
+   "input": "9min/1151/A8_31_00001.cbf",
+   "wavelength": 1.00003,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     95.45,
+     98.54,
+     155.74,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 2.05
+   },
+   "tags": [
+    "cbf",
+    "orthorhombic"
+   ],
+   "tiers": {
+    "smoke": "known hard: halved axis"
+   },
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9min/1151/A8_31_00001.cbf"
+  },
+  {
+   "id": "9o0h",
+   "input": "9o0h/3TEL-GG-TNK1-UBA_9o0h/data/E1_1_00001.cbf",
+   "wavelength": 0.97946,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     55.15,
+     65.54,
+     112.9,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 2.24
+   },
+   "tags": [
+    "cbf",
+    "orthorhombic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9o0h/3TEL-GG-TNK1-UBA_9o0h/data/E1_1_00001.cbf"
+  },
+  {
+   "id": "9p7q",
+   "input": "9p7q/9p7q_9P7Q/data/SAMDC_MTA_273_40_00001.cbf",
+   "wavelength": 0.97946,
+   "ref": {
+    "sg": "C 1 2 1",
+    "sgno": 5,
+    "cell": [
+     96.978,
+     45.018,
+     72.061,
+     90.0,
+     105.109,
+     90.0
+    ],
+    "dmin": 2.21
+   },
+   "tags": [
+    "cbf",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9p7q/9p7q_9P7Q/data/SAMDC_MTA_273_40_00001.cbf"
+  },
+  {
+   "id": "9pbb",
+   "input": "9pbb/9pbb_9PBB/data/SAMDC_MTA_293_30_00001.cbf",
+   "wavelength": 0.97946,
+   "ref": {
+    "sg": "C 1 2 1",
+    "sgno": 5,
+    "cell": [
+     97.418,
+     45.876,
+     72.248,
+     90.0,
+     104.971,
+     90.0
+    ],
+    "dmin": 2.17
+   },
+   "pinned": true,
+   "tags": [
+    "cbf",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9pbb/9pbb_9PBB/data/SAMDC_MTA_293_30_00001.cbf"
+  },
+  {
+   "id": "9q41",
+   "input": "9q41/apoSPDS_1_master.h5",
+   "wavelength": 0.8857,
+   "ref": {
+    "sg": "C 2 2 21",
+    "sgno": 20,
+    "cell": [
+     118.568,
+     133.704,
+     82.369,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.95
+   },
+   "tags": [
+    "h5",
+    "orthorhombic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9q41/apoSPDS_1_master.h5"
+  },
+  {
+   "id": "9q66",
+   "input": "9q66/PREP_JP417_D8a_12694_master.h5",
+   "wavelength": 0.91976,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     105.853,
+     67.294,
+     158.019,
+     90.0,
+     99.109,
+     90.0
+    ],
+    "dmin": 2.01
+   },
+   "tags": [
+    "h5",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9q66/PREP_JP417_D8a_12694_master.h5"
+  },
+  {
+   "id": "9qw8",
+   "input": "9qw8/MX-2555/run_03_datacollection [2023-09-08 22:19:51]/FKBP12BRD4-5519-6-BD1-PPU688_w1_1_1_master.h5",
+   "wavelength": 0.8856,
+   "ref": {
+    "sg": "P 1",
+    "sgno": 1,
+    "cell": [
+     35.648,
+     35.65,
+     100.919,
+     86.458,
+     84.218,
+     72.475
+    ],
+    "dmin": 1.8
+   },
+   "tags": [
+    "h5",
+    "triclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9qw8/MX-2555/run_03_datacollection [2023-09-08 22:19:51]/FKBP12BRD4-5519-6-BD1-PPU688_w1_1_1_master.h5"
+  },
+  {
+   "id": "9rci",
+   "input": "9rci/FEN1-CD029134_A09-3_AD049A-10_1_master.h5",
+   "wavelength": 0.9801,
+   "ref": {
+    "sg": "P 1",
+    "sgno": 1,
+    "cell": [
+     35.869,
+     39.297,
+     100.916,
+     98.3,
+     90.32,
+     90.09
+    ],
+    "dmin": 1.662
+   },
+   "ref_alternatives": [
+    {
+     "cell": [
+      35.869,
+      39.297,
+      199.976,
+      87.087,
+      90.341,
+      90.09
+     ],
+     "why": "The deposited cell is the (0,1/2,1/2)-centred sublattice of the supercell we report, to 0.17%, and both descriptions of this lattice are defensible. The Patterson has an off-origin peak at 62.5% of the origin, so a real translational NCS relates the two halves of our cell: describing the crystal by the doubled cell with the near-translation left in the content, or by its sublattice with the near-translation absorbed into the lattice, is a choice, not a measurement. The alternative cell is the deposited one doubled along c with the centring removed (c' = b + 2c), computed from the deposited cell alone - not from our output"
+    }
+   ],
+   "tags": [
+    "h5",
+    "triclinic",
+    "tncs"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9rci/FEN1-CD029134_A09-3_AD049A-10_1_master.h5"
+  },
+  {
+   "id": "9rcs",
+   "input": "9rcs/760_B7_x1_1_master.h5",
+   "wavelength": 0.61992,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     70.01,
+     78.8,
+     82.34,
+     90.0,
+     88.64,
+     90.0
+    ],
+    "dmin": 3.012
+   },
+   "tags": [
+    "h5",
+    "monoclinic",
+    "cdte"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9rcs/760_B7_x1_1_master.h5"
+  },
+  {
+   "id": "9rp9",
+   "input": "9rp9/data_9RP9/data/TAR148-TAR148_X2_1_master.h5",
+   "wavelength": 0.97856,
+   "ref": {
+    "sg": "C 1 2 1",
+    "sgno": 5,
+    "cell": [
+     73.48,
+     59.78,
+     91.67,
+     90.0,
+     100.85,
+     90.0
+    ],
+    "dmin": 2.1
+   },
+   "tags": [
+    "h5",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9rp9/data_9RP9/data/TAR148-TAR148_X2_1_master.h5"
+  },
+  {
+   "id": "9sl0",
+   "input": "9sl0/wt-1_9sl0/data/design-Yan-HLA-WT-1_1_5_1_master.h5",
+   "wavelength": 0.87313,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     60.181,
+     80.201,
+     111.589,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.6
+   },
+   "tags": [
+    "h5",
+    "orthorhombic"
+   ],
+   "tiers": {
+    "ci": "HDF5, orthorhombic P212121"
+   },
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9sl0/wt-1_9sl0/data/design-Yan-HLA-WT-1_1_5_1_master.h5"
+  },
+  {
+   "id": "9t6s",
+   "input": "9t6s/CadC-AF6586_1_5_1_master.h5",
+   "wavelength": 0.8856,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     63.004,
+     64.574,
+     102.705,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 2.0
+   },
+   "tags": [
+    "h5",
+    "orthorhombic",
+    "tncs"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9t6s/CadC-AF6586_1_5_1_master.h5"
+  },
+  {
+   "id": "9upt",
+   "input": "9upt/Raw data 1A/C12_7_00001.img",
+   "wavelength": 0.99984,
+   "ref": {
+    "sg": "P 6",
+    "sgno": 168,
+    "cell": [
+     158.27,
+     158.27,
+     53.962,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 2.369
+   },
+   "tags": [
+    "SMV",
+    "hexagonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9upt/Raw data 1A/C12_7_00001.img"
+  },
+  {
+   "id": "9vyb",
+   "input": "9vyb/Antitoxin Phd_9vyb/data/G7-5_4187_master.h5",
+   "wavelength": 1.00003,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     44.37,
+     47.76,
+     48.35,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 2.12
+   },
+   "tags": [
+    "h5",
+    "orthorhombic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9vyb/Antitoxin Phd_9vyb/data/G7-5_4187_master.h5"
+  },
+  {
+   "id": "9w3y",
+   "input": "9w3y/9w3y/data/collect_01_00001_master.h5",
+   "wavelength": 1.007,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     60.75,
+     69.98,
+     94.24,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.5
+   },
+   "tags": [
+    "h5",
+    "orthorhombic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9w3y/9w3y/data/collect_01_00001_master.h5"
+  },
+  {
+   "id": "9yl4",
+   "input": "9yl4/data_MJ4720/UWO0004_06_0001.cbf",
+   "wavelength": 0.9795,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     95.837,
+     111.339,
+     402.967,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 3.7
+   },
+   "pinned": true,
+   "tags": [
+    "cbf",
+    "orthorhombic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9yl4/data_MJ4720/UWO0004_06_0001.cbf"
+  },
+  {
+   "id": "9yzk",
+   "input": "9yzk/CC1_21_TGGGAAGATACTGGATGAGGT_empty_9yzk/data/run_29_00001.cbf",
+   "wavelength": 1.00002,
+   "ref": {
+    "sg": "I 1 2 1",
+    "sgno": 5,
+    "cell": [
+     75.836,
+     163.022,
+     192.278,
+     90.0,
+     98.614,
+     90.0
+    ],
+    "dmin": 5.1
+   },
+   "tags": [
+    "cbf",
+    "monoclinic"
+   ],
+   "tiers": {
+    "smoke": "I2/C2 setting choice at low resolution"
+   },
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9yzk/CC1_21_TGGGAAGATACTGGATGAGGT_empty_9yzk/data/run_29_00001.cbf"
+  },
+  {
+   "id": "9z44",
+   "input": "9z44/CC1_10_CCCGGCCGG_Cclamp_9z44/data/run_41_00001.cbf",
+   "wavelength": 1.00005,
+   "ref": {
+    "sg": "I 1 2 1",
+    "sgno": 5,
+    "cell": [
+     73.491,
+     127.653,
+     141.183,
+     90.0,
+     91.984,
+     90.0
+    ],
+    "dmin": 7.2
+   },
+   "tags": [
+    "cbf",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9z44/CC1_10_CCCGGCCGG_Cclamp_9z44/data/run_41_00001.cbf"
+  },
+  {
+   "id": "9z72",
+   "input": "9z72/A7_1_00001.cbf",
+   "wavelength": 0.97946,
+   "ref": {
+    "sg": "P 31 2 1",
+    "sgno": 152,
+    "cell": [
+     59.173,
+     59.173,
+     426.203,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 2.38
+   },
+   "tags": [
+    "cbf",
+    "trigonal",
+    "long-axis"
+   ],
+   "tiers": {
+    "smoke": "long axis c=426 A, at the FFT ceiling"
+   },
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9z72/A7_1_00001.cbf"
+  },
+  {
+   "id": "9zlo",
+   "input": "9zlo/ASP0887_09_0114_master.h5",
+   "wavelength": 0.95365,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     38.39,
+     89.98,
+     106.97,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 2.0
+   },
+   "tags": [
+    "h5",
+    "orthorhombic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9zlo/ASP0887_09_0114_master.h5"
+  },
+  {
+   "id": "9zm0",
+   "input": "9zm0/Atg23ANNS_9zm0_9ZM0/data/SeAtg23_B_10_2115_master.h5",
+   "wavelength": 0.97988,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     50.409,
+     30.101,
+     91.244,
+     90.0,
+     97.146,
+     90.0
+    ],
+    "dmin": 2.1
+   },
+   "tags": [
+    "h5",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9zm0/Atg23ANNS_9zm0_9ZM0/data/SeAtg23_B_10_2115_master.h5"
+  },
+  {
+   "id": "9zmu",
+   "input": "9zmu/BrmeA_18154_a_B2-Apo_9zmu/data/PSL-0613_7518_master.h5",
+   "wavelength": 0.97856,
+   "ref": {
+    "sg": "P 65 2 2",
+    "sgno": 179,
+    "cell": [
+     47.81,
+     47.81,
+     492.58,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 1.98
+   },
+   "tags": [
+    "h5",
+    "hexagonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9zmu/BrmeA_18154_a_B2-Apo_9zmu/data/PSL-0613_7518_master.h5"
+  },
+  {
+   "id": "cuhf2",
+   "input": "cuhf2/03_CuHF2pyz2PF6b_P_O/CuHF2pyz2PF6b_P_O_01.nxs",
+   "wavelength": 0.4859,
+   "pinned": true,
+   "tags": [
+    "nxs",
+    "small-molecule"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/cuhf2/03_CuHF2pyz2PF6b_P_O/CuHF2pyz2PF6b_P_O_01.nxs"
+  },
+  {
+   "id": "cytidine",
+   "input": "cytidine/20151020-Cytidine-2th-30/fixed-omega--180-phi-scan01_00001.cbf",
+   "wavelength": 0.68966,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     13.98,
+     14.788,
+     5.119,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": null
+   },
+   "cod": "2001311",
+   "tags": [
+    "cbf",
+    "orthorhombic",
+    "small-molecule"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/cytidine/20151020-Cytidine-2th-30/fixed-omega--180-phi-scan01_00001.cbf"
+  },
+  {
+   "id": "dnba",
+   "input": "dnba/35dnba_30K_2_04_00001.cbf",
+   "wavelength": 0.6889,
+   "ref": {
+    "sg": "C 1 2/c 1",
+    "sgno": 15,
+    "cell": [
+     20.2635,
+     8.7575,
+     9.6697,
+     90.0,
+     109.941,
+     90.0
+    ],
+    "dmin": 0.48
+   },
+   "cod": "4510615",
+   "tags": [
+    "cbf",
+    "monoclinic",
+    "small-molecule"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/dnba/35dnba_30K_2_04_00001.cbf"
+  },
+  {
+   "id": "lalanine",
+   "input": "lalanine/pgw240050_01_00001.cbf",
+   "wavelength": 0.6889,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     5.791,
+     5.944,
+     12.269,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": null
+   },
+   "cod": "2311261",
+   "tags": [
+    "cbf",
+    "orthorhombic",
+    "small-molecule"
+   ],
+   "tiers": {
+    "smoke": "small molecule, miniCBF"
+   },
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/lalanine/pgw240050_01_00001.cbf"
+  },
+  {
+   "id": "metformin",
+   "input": "metformin/013_Mmetformin_01_master.h5",
+   "wavelength": 0.4859,
+   "ref": {
+    "sg": "P 1 21/c 1",
+    "sgno": 14,
+    "cell": [
+     7.9104,
+     13.8794,
+     7.931,
+     90.0,
+     114.606,
+     90.0
+    ],
+    "dmin": 0.45
+   },
+   "cod": "2108029",
+   "tags": [
+    "h5",
+    "monoclinic",
+    "small-molecule"
+   ],
+   "tiers": {
+    "smoke": "small molecule, Diamond I19 NXmx master"
+   },
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/metformin/013_Mmetformin_01_master.h5"
+  },
+  {
+   "id": "nidppe",
+   "input": "nidppe/001_NiDppeCl2_01_master.h5",
+   "wavelength": 0.4859,
+   "ref": {
+    "sg": "P 1 21/c 1",
+    "sgno": 14,
+    "cell": [
+     11.2779,
+     13.3386,
+     15.8739,
+     90.0,
+     98.7953,
+     90.0
+    ],
+    "dmin": 0.77
+   },
+   "cod": "2012031",
+   "tags": [
+    "h5",
+    "monoclinic",
+    "small-molecule"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/nidppe/001_NiDppeCl2_01_master.h5"
+  },
+  {
+   "id": "5mln",
+   "input": "5mln/5mln/data/CmADHx6_w1_2_0001.cbf",
+   "wavelength": 0.8729,
+   "ref": {
+    "sg": "P 21 2 21",
+    "sgno": 18,
+    "cell": [
+     74.178,
+     80.425,
+     80.52,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.6
+   },
+   "tags": [
+    "cbf"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/5mln/5mln/data/CmADHx6_w1_2_0001.cbf"
+  },
+  {
+   "id": "5t39",
+   "input": "5t39/10mMfuc-12h.001",
+   "wavelength": 0.97872,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     50.222,
+     41.27,
+     58.504,
+     90.0,
+     98.58,
+     90.0
+    ],
+    "dmin": 1.1004
+   },
+   "tags": [
+    "marccd"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/5t39/10mMfuc-12h.001"
+  },
+  {
+   "id": "6cdl",
+   "input": "6cdl/nnnn_6cdl/data/wt_32-14A_p6n6.0001",
+   "wavelength": 1.0,
+   "ref": {
+    "sg": "P 21 21 2",
+    "sgno": 18,
+    "cell": [
+     58.26,
+     85.91,
+     46.051,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.25
+   },
+   "tags": [
+    "marccd"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6cdl/nnnn_6cdl/data/wt_32-14A_p6n6.0001"
+  },
+  {
+   "id": "6f3p",
+   "input": "6f3p/6f3p/data/saha16_1_1.0002",
+   "wavelength": 1.0,
+   "ref": {
+    "sg": "C 1 2 1",
+    "sgno": 5,
+    "cell": [
+     142.9,
+     85.74,
+     112.01,
+     90.0,
+     122.2,
+     90.0
+    ],
+    "dmin": 1.35
+   },
+   "tags": [
+    "marccd"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6f3p/6f3p/data/saha16_1_1.0002"
+  },
+  {
+   "id": "6g1f",
+   "input": "6g1f/home/data/dls180217/mx13587-30/mat/DpgA-7-HA00AX9676/DpgA-7-HA00AX9676_1_0001.cbf",
+   "wavelength": 0.97955,
+   "ref": {
+    "sg": "C 1 2 1",
+    "sgno": 5,
+    "cell": [
+     329.28,
+     83.9,
+     133.42,
+     90.0,
+     111.58,
+     90.0
+    ],
+    "dmin": 2.248
+   },
+   "tags": [
+    "cbf"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6g1f/home/data/dls180217/mx13587-30/mat/DpgA-7-HA00AX9676/DpgA-7-HA00AX9676_1_0001.cbf"
+  },
+  {
+   "id": "6jgh",
+   "input": "6jgh/6jgh/data/a_00001.img",
+   "wavelength": 0.75,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     50.641,
+     62.506,
+     68.179,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 0.94
+   },
+   "tags": [
+    "marccd"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6jgh/6jgh/data/a_00001.img"
+  },
+  {
+   "id": "6nen",
+   "input": "6nen/Pm1tr_2_1_001.img",
+   "wavelength": 0.9537,
+   "ref": {
+    "sg": "P 3 1 2",
+    "sgno": 149,
+    "cell": [
+     105.501,
+     105.501,
+     35.132,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 2.151
+   },
+   "tags": [
+    "smv"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6nen/Pm1tr_2_1_001.img"
+  },
+  {
+   "id": "6qaj",
+   "input": "6qaj/95_8_8_8_1_0001.cbf",
+   "wavelength": 1.28189,
+   "ref": {
+    "sg": "C 2 2 21",
+    "sgno": 20,
+    "cell": [
+     59.774,
+     169.332,
+     374.508,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 2.901
+   },
+   "tags": [
+    "cbf"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6qaj/95_8_8_8_1_0001.cbf"
+  },
+  {
+   "id": "6s1u",
+   "input": "6s1u/new_4_0001.img",
+   "wavelength": 0.91841,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     51.603,
+     29.413,
+     85.533,
+     90.0,
+     103.75,
+     90.0
+    ],
+    "dmin": 1.9
+   },
+   "tags": [
+    "marccd"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6s1u/new_4_0001.img"
+  },
+  {
+   "id": "6w75",
+   "input": "6w75/IDP51000_6W75/data/idp51000-410-a_1_1_1.001",
+   "wavelength": 0.97872,
+   "ref": {
+    "sg": "P 32 2 1",
+    "sgno": 154,
+    "cell": [
+     166.245,
+     166.245,
+     98.279,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 1.951
+   },
+   "tags": [
+    "marccd"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6w75/IDP51000_6W75/data/idp51000-410-a_1_1_1.001"
+  },
+  {
+   "id": "6zqr",
+   "input": "6zqr/ib23a11_M2S3_1_001.img",
+   "wavelength": 0.9795,
+   "ref": {
+    "sg": "P 4",
+    "sgno": 75,
+    "cell": [
+     113.6,
+     113.6,
+     44.08,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.93
+   },
+   "tags": [
+    "smv"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6zqr/ib23a11_M2S3_1_001.img"
+  },
+  {
+   "id": "6zqy",
+   "input": "6zqy/ib22b32_MS_1_001.img",
+   "wavelength": 0.9702,
+   "ref": {
+    "sg": "P 4",
+    "sgno": 75,
+    "cell": [
+     119.29,
+     119.29,
+     44.21,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.85
+   },
+   "tags": [
+    "smv"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6zqy/ib22b32_MS_1_001.img"
+  },
+  {
+   "id": "6zr0",
+   "input": "6zr0/ib23a23_dc_1_0001.cbf",
+   "wavelength": 0.9795,
+   "ref": {
+    "sg": "P 4",
+    "sgno": 75,
+    "cell": [
+     119.219,
+     119.219,
+     44.18,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.94
+   },
+   "tags": [
+    "cbf"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6zr0/ib23a23_dc_1_0001.cbf"
+  },
+  {
+   "id": "7ou1",
+   "input": "7ou1/omega_1_0001.img",
+   "wavelength": 0.895,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     77.923,
+     91.308,
+     114.164,
+     90.0,
+     97.111,
+     90.0
+    ],
+    "dmin": 1.65
+   },
+   "tags": [
+    "marccd"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/7ou1/omega_1_0001.img"
+  },
+  {
+   "id": "7raa",
+   "input": "7raa/A6_1_00001.cbf",
+   "wavelength": 0.97946,
+   "ref": {
+    "sg": "P 43 21 2",
+    "sgno": 96,
+    "cell": [
+     66.372,
+     66.372,
+     298.302,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 2.69
+   },
+   "tags": [
+    "cbf"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/7raa/A6_1_00001.cbf"
+  },
+  {
+   "id": "9fcf",
+   "input": "9fcf/IBCH-05-p03x03_3_00001.cbf.gz",
+   "wavelength": 0.97626,
+   "ref": {
+    "sg": "P 4",
+    "sgno": 75,
+    "cell": [
+     91.301,
+     91.301,
+     35.836,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 2.36
+   },
+   "tags": [
+    "cbf"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9fcf/IBCH-05-p03x03_3_00001.cbf.gz"
+  },
+  {
+   "id": "9h0q",
+   "input": "9h0q/Bc2lCnter-pma127_2_master.h5",
+   "wavelength": 0.97857,
+   "ref": {
+    "sg": "H 3 2",
+    "sgno": 155,
+    "cell": [
+     169.506,
+     169.506,
+     344.036,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 2.55
+   },
+   "tags": [
+    "h5"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9h0q/Bc2lCnter-pma127_2_master.h5"
+  },
+  {
+   "id": "5ky6",
+   "input": "5ky6/C11_1_001.img",
+   "wavelength": 0.91841,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     84.511,
+     57.253,
+     164.016,
+     90.0,
+     102.57,
+     90.0
+    ],
+    "dmin": 1.941
+   },
+   "symmetry_evidence": "symmetry/5ky6",
+   "tags": [
+    "marccd"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/5ky6/C11_1_001.img"
+  },
+  {
+   "id": "6z9g",
+   "input": "6z9g/HASE01-ga1o2_w1_2_1_master.h5",
+   "wavelength": 0.9677,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     120.306,
+     93.815,
+     126.951,
+     90.0,
+     105.201,
+     90.0
+    ],
+    "dmin": 1.76
+   },
+   "tags": [
+    "h5",
+    "tncs"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6z9g/HASE01-ga1o2_w1_2_1_master.h5"
+  },
+  {
+   "id": "8c3e",
+   "input": "8c3e/LCB2_raw_data/lcb2_8_newt_003_0001.cbf",
+   "wavelength": 1.54184,
+   "ref": {
+    "sg": "P 31 2 1",
+    "sgno": 152,
+    "cell": [
+     57.817,
+     57.817,
+     41.54,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 2.1
+   },
+   "symmetry_evidence": "symmetry/8c3e",
+   "tags": [
+    "cbf",
+    "trigonal",
+    "home-source",
+    "twin"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8c3e/LCB2_raw_data/lcb2_8_newt_003_0001.cbf"
+  },
+  {
+   "id": "4bwl",
+   "input": "4bwl/y137a_sial5m_MS_1_001.img",
+   "wavelength": 0.9795,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     55.97,
+     143.22,
+     83.41,
+     90,
+     109.51,
+     90
+    ],
+    "dmin": 2.0
+   },
+   "symmetry_evidence": "symmetry/4bwl",
+   "tags": [
+    "smv",
+    "monoclinic",
+    "twin",
+    "pseudo-merohedral"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/4bwl/y137a_sial5m_MS_1_001.img"
+  },
+  {
+   "id": "2wnq",
+   "input": "2wnq/I2-3_data_MS_1_001.img",
+   "wavelength": 0.9702,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     54.63,
+     142.77,
+     84.487,
+     90,
+     108.99,
+     90
+    ],
+    "dmin": 1.8
+   },
+   "symmetry_evidence": "symmetry/2wnq",
+   "tags": [
+    "smv",
+    "monoclinic",
+    "twin",
+    "pseudo-merohedral"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/2wnq/I2-3_data_MS_1_001.img"
+  },
+  {
+   "id": "2xfw",
+   "input": "2xfw/E192N_alone_MS_1_001.img",
+   "wavelength": 0.9796,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     78.11,
+     116.53,
+     83.74,
+     90,
+     117.95,
+     90
+    ],
+    "dmin": 1.65
+   },
+   "tags": [
+    "smv",
+    "monoclinic",
+    "twin",
+    "pseudo-merohedral"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/2xfw/E192N_alone_MS_1_001.img"
+  },
+  {
+   "id": "2wnn",
+   "input": "2wnn/wt_pyr_pos3_MS_3_001.img",
+   "wavelength": 0.92,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     54.693,
+     142.456,
+     83.626,
+     90,
+     109.16,
+     90
+    ],
+    "dmin": 1.65
+   },
+   "tags": [
+    "smv",
+    "monoclinic",
+    "twin",
+    "pseudo-merohedral"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/2wnn/wt_pyr_pos3_MS_3_001.img"
+  },
+  {
+   "id": "2wnz",
+   "input": "2wnz/E192_pyr_MS_1_001.img",
+   "wavelength": 0.9796,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     56.921,
+     143.041,
+     83.918,
+     90,
+     109.79,
+     90
+    ],
+    "dmin": 1.85
+   },
+   "tags": [
+    "smv",
+    "monoclinic",
+    "pseudo-symmetry"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/2wnz/E192_pyr_MS_1_001.img"
+  },
+  {
+   "id": "6oww",
+   "input": "6oww/data/t1_1_00001.cbf",
+   "wavelength": 1.3857,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     85.832,
+     86.015,
+     214.34,
+     90.0,
+     89.91,
+     90.0
+    ],
+    "dmin": 3.84
+   },
+   "ref_alternatives": [
+    {
+     "sg": "P 41 21 2",
+     "sgno": 92,
+     "why": "OPEN QUESTION, both accepted. The deposited 8-chain P 1 21 1 model obeys a 4-fold (0.13-0.16 A) and a 2-fold (0.10 A), and its |Fc|^2 correlate across the added 422 operators at 1.00/0.98/0.97. POINTLESS reads 4/mmm on our observations (0.98) and on the depositor's amplitudes (0.999). ZANUDA 1.097 with the deposited model prefers P 43 21 2 on our data (three free sets, R-free 0.414-0.430 against 0.435-0.447) and on the depositor's (0.333 against 0.359). A higher symmetry is consistent with our data and the model; the model's hand is P 43 21 2. An exact pseudo-symmetry may explain this (evidence: tools/battery/symmetry/6oww)"
+    }
+   ],
+   "symmetry_evidence": "symmetry/6oww",
+   "tags": [
+    "cbf",
+    "monoclinic",
+    "pseudo-symmetry"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6oww/data/t1_1_00001.cbf"
+  },
+  {
+   "id": "6p8j",
+   "input": "6p8j/13_12_2_000001.cbf",
+   "wavelength": 0.9792,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     46.484,
+     152.166,
+     88.255,
+     90.0,
+     90.12,
+     90.0
+    ],
+    "dmin": 1.47
+   },
+   "symmetry_evidence": "symmetry/6p8j",
+   "tags": [
+    "cbf",
+    "monoclinic",
+    "pseudo-symmetry"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6p8j/13_12_2_000001.cbf"
+  },
+  {
+   "id": "9qvv",
+   "input": "9qvv/CHRD_HEP_M/CHRD_404_7_1.nxs",
+   "wavelength": 0.9762,
+   "ref": {
+    "sg": "I 2 2 2",
+    "sgno": 23,
+    "cell": [
+     120.142,
+     123.8,
+     123.787,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 2.72
+   },
+   "tags": [
+    "nxs",
+    "orthorhombic",
+    "pseudo-symmetry"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9qvv/CHRD_HEP_M/CHRD_404_7_1.nxs"
+  },
+  {
+   "id": "5ojv",
+   "input": "5ojv/bg3047_w1_1_0001.cbf",
+   "wavelength": 0.97625,
+   "ref": {
+    "sg": "P 21 21 2",
+    "sgno": 18,
+    "cell": [
+     87.792,
+     158.242,
+     87.589,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 2.062
+   },
+   "tags": [
+    "cbf",
+    "orthorhombic",
+    "pseudo-symmetry"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/5ojv/bg3047_w1_1_0001.cbf"
+  },
+  {
+   "id": "9qw2",
+   "input": "9qw2/HepPhosHep_Data_for_9QW2/hw28c25_dc1_1_0001.cbf",
+   "wavelength": 0.9762,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     55.439,
+     108.179,
+     55.65,
+     90.0,
+     90.9,
+     90.0
+    ],
+    "dmin": 1.92
+   },
+   "tags": [
+    "cbf",
+    "monoclinic",
+    "pseudo-symmetry"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9qw2/HepPhosHep_Data_for_9QW2/hw28c25_dc1_1_0001.cbf"
+  },
+  {
+   "id": "7q6j",
+   "input": "7q6j/3_001_00001.cbf",
+   "wavelength": 1.0332,
+   "ref": {
+    "sg": "P 21 21 21",
+    "sgno": 19,
+    "cell": [
+     72.71,
+     115.88,
+     116.18,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 2.2
+   },
+   "tags": [
+    "cbf",
+    "orthorhombic",
+    "pseudo-symmetry"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/7q6j/3_001_00001.cbf"
+  },
+  {
+   "id": "6rym",
+   "input": "6rym/6RYM/jmp47a2_1_001.img",
+   "wavelength": 1.488,
+   "ref": {
+    "sg": "P 43",
+    "sgno": 78,
+    "cell": [
+     50.225,
+     50.225,
+     51.925,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.46
+   },
+   "tags": [
+    "smv",
+    "tetragonal"
+   ],
+   "pinned": true,
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6rym/6RYM/jmp47a2_1_001.img"
+  },
+  {
+   "id": "7bgu",
+   "input": "7bgu/mpmv_01001.mccd",
+   "wavelength": 0.815,
+   "ref": {
+    "sg": "P 1",
+    "sgno": 1,
+    "cell": [
+     29.068,
+     67.893,
+     69.739,
+     77.07,
+     83.34,
+     83.18
+    ],
+    "dmin": 2.433
+   },
+   "tags": [
+    "marCCD",
+    "triclinic"
+   ],
+   "pinned": true,
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/7bgu/mpmv_01001.mccd"
+  },
+  {
+   "id": "8v4j",
+   "input": "8v4j/data/CB1_3_3_001.img",
+   "wavelength": 1.075,
+   "ref": {
+    "sg": "P 42 21 2",
+    "sgno": 94,
+    "cell": [
+     60.972,
+     60.972,
+     92.429,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.31
+   },
+   "tags": [
+    "smv",
+    "tetragonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8v4j/data/CB1_3_3_001.img"
+  },
+  {
+   "id": "8v2t",
+   "input": "8v2t/data/MJ504_2_3_00001.cbf",
+   "wavelength": 1.1,
+   "ref": {
+    "sg": "P 42 21 2",
+    "sgno": 94,
+    "cell": [
+     60.906,
+     60.906,
+     92.728,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.402
+   },
+   "tags": [
+    "cbf",
+    "tetragonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/8v2t/data/MJ504_2_3_00001.cbf"
+  },
+  {
+   "id": "5jk4",
+   "input": "5jk4/dioxyhipeg/dioxyhipeg_1_001.img",
+   "wavelength": 0.933,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     37.729,
+     77.856,
+     56.287,
+     90.0,
+     102.08,
+     90.0
+    ],
+    "dmin": 1.1
+   },
+   "tags": [
+    "smv",
+    "monoclinic"
+   ],
+   "pinned": true,
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/5jk4/dioxyhipeg/dioxyhipeg_1_001.img"
+  },
+  {
+   "id": "6cs9",
+   "input": "6cs9/568/HBD2D7_2_1_001.img",
+   "wavelength": 0.9537,
+   "ref": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     32.871,
+     25.538,
+     40.17,
+     90.0,
+     98.64,
+     90.0
+    ],
+    "dmin": 1.85
+   },
+   "tags": [
+    "smv",
+    "monoclinic"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6cs9/568/HBD2D7_2_1_001.img"
+  },
+  {
+   "id": "9lxl",
+   "input": "9lxl/6/1_T10Y-FFp-PNPI_6_master.h5",
+   "wavelength": 0.97919,
+   "ref": {
+    "sg": "P 41 21 2",
+    "sgno": 92,
+    "cell": [
+     76.757,
+     76.757,
+     225.338,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 2.191
+   },
+   "tags": [
+    "h5",
+    "tetragonal"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9lxl/6/1_T10Y-FFp-PNPI_6_master.h5"
+  },
+  {
+   "id": "9s02",
+   "input": "9s02/PYCR1-D11_1_master.h5",
+   "wavelength": 0.97625,
+   "ref": {
+    "sg": "P 21 21 2",
+    "sgno": 18,
+    "cell": [
+     163.674,
+     88.042,
+     116.731,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 1.65
+   },
+   "tags": [
+    "h5",
+    "orthorhombic"
+   ],
+   "tiers": {
+    "ci": "HDF5, orthorhombic P21212"
+   },
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9s02/PYCR1-D11_1_master.h5"
+  },
+  {
+   "id": "6gvk",
+   "input": "6gvk/212_3_0001.cbf",
+   "wavelength": 0.97915,
+   "ref": {
+    "sg": "C 1 2 1",
+    "sgno": 5,
+    "cell": [
+     105.58,
+     59.52,
+     42.4,
+     90.0,
+     113.5,
+     90.0
+    ],
+    "dmin": 1.55
+   },
+   "tags": [
+    "cbf",
+    "monoclinic"
+   ],
+   "pinned": true,
+   "tiers": {
+    "ci": "C-centred monoclinic C2"
+   },
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/6gvk/212_3_0001.cbf"
+  },
+  {
+   "id": "4mtk",
+   "input": "4mtk/sbgrid235/lambda_1.0A_1_00001.cbf",
+   "wavelength": 1.0,
+   "ref": {
+    "sg": "P 61",
+    "sgno": 169,
+    "cell": [
+     168.275,
+     168.275,
+     652.849,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 3.322
+   },
+   "tags": [
+    "cbf",
+    "hexagonal",
+    "large-cell",
+    "long-axis"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/4mtk/sbgrid235/lambda_1.0A_1_00001.cbf"
+  },
+  {
+   "id": "4nwv",
+   "input": "4nwv/sbgrid9/formal.001",
+   "wavelength": 1.12706,
+   "ref": {
+    "sg": "I 2 2 2",
+    "sgno": 23,
+    "cell": [
+     402.197,
+     369.862,
+     410.511,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 3.25
+   },
+   "tags": [
+    "marCCD",
+    "orthorhombic",
+    "large-cell",
+    "virus"
+   ],
+   "tiers": {
+    "ci": "virus capsid, 400 A body-centred cell, marCCD"
+   },
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/4nwv/sbgrid9/formal.001"
+  },
+  {
+   "id": "7d98",
+   "input": "7d98/xrda13/data/cbnrf006_01_00011.cbf",
+   "wavelength": 1.9,
+   "ref": {
+    "sg": "P 61 2 2",
+    "sgno": 178,
+    "cell": [
+     105.819,
+     105.819,
+     602.516,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 3.6
+   },
+   "tags": [
+    "cbf",
+    "hexagonal",
+    "large-cell",
+    "long-axis",
+    "long-wavelength"
+   ],
+   "pinned": true,
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/7d98/xrda13/data/cbnrf006_01_00011.cbf"
+  },
+  {
+   "id": "9v16",
+   "input": "9v16/xrd-00338/9V16/data01_master.h5",
+   "wavelength": 0.9,
+   "ref": {
+    "sg": "P 41 21 2",
+    "sgno": 92,
+    "cell": [
+     185.604,
+     185.604,
+     451.242,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "dmin": 3.45
+   },
+   "tags": [
+    "h5",
+    "tetragonal",
+    "large-cell",
+    "long-axis"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/9v16/xrd-00338/9V16/data01_master.h5"
+  },
+  {
+   "id": "4p8r",
+   "input": "4p8r/data/4p8r/series/gzn0-7.001",
+   "wavelength": 0.97872,
+   "ref": {
+    "sg": "P 65 2 2",
+    "sgno": 179,
+    "cell": [
+     86.7,
+     86.7,
+     701.37,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "dmin": 2.2
+   },
+   "tags": [
+    "marCCD",
+    "hexagonal",
+    "large-cell",
+    "long-axis"
+   ],
+   "arm": "open",
+   "reference": "deposition",
+   "input_path": "/data/open/4p8r/data/4p8r/series/gzn0-7.001"
+  },
+  {
+   "id": "lyso_x10sa_90deg_1",
+   "input": "lyso_x10sa_90deg_1/lyso_2_006_master.h5",
+   "wavelength": 0.99988,
+   "ref": {
+    "sgno": 92,
+    "cell": [
+     76.879,
+     76.879,
+     36.961,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 20.75,
+    "completeness": 99.3,
+    "r_meas": 0.182,
+    "cc_half": 0.995,
+    "multiplicity": 3.51,
+    "dmin_low": 5.83,
+    "r_meas_low": 0.049,
+    "cc_half_high": 0.289,
+    "dmin": 1.966,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 1.966,
+    "dmax": 50.0
+   },
+   "tags": [
+    "h5",
+    "lysozyme"
+   ],
+   "model": "4axt",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/lyso_x10sa_90deg_1/lyso_2_006_master.h5"
+  },
+  {
+   "id": "lyso_x10sa_90deg_2",
+   "input": "lyso_x10sa_90deg_2/lyso_2_007_master.h5",
+   "wavelength": 0.99988,
+   "ref": {
+    "sgno": 92,
+    "cell": [
+     76.904,
+     76.904,
+     36.976,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 18.14,
+    "completeness": 99.3,
+    "r_meas": 0.18,
+    "cc_half": 0.994,
+    "multiplicity": 3.51,
+    "dmin_low": 5.86,
+    "r_meas_low": 0.051,
+    "cc_half_high": 0.248,
+    "dmin": 1.973,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 1.973,
+    "dmax": 50.0
+   },
+   "tags": [
+    "h5",
+    "lysozyme"
+   ],
+   "model": "4axt",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/lyso_x10sa_90deg_2/lyso_2_007_master.h5"
+  },
+  {
+   "id": "lyso_x06da_atten_wedge",
+   "input": "lyso_x06da_atten_wedge/lyso_2_002_master.h5",
+   "wavelength": 0.95381,
+   "ref": {
+    "sgno": 92,
+    "cell": [
+     78.235,
+     78.235,
+     37.798,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 16.56,
+    "completeness": 99.9,
+    "r_meas": 0.239,
+    "cc_half": 0.998,
+    "multiplicity": 10.97,
+    "dmin_low": 3.76,
+    "r_meas_low": 0.069,
+    "cc_half_high": 0.331,
+    "dmin": 1.264,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 1.264,
+    "dmax": 50.0
+   },
+   "tags": [
+    "h5",
+    "lysozyme"
+   ],
+   "model": "4axt",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/lyso_x06da_atten_wedge/lyso_2_002_master.h5"
+  },
+  {
+   "id": "lyso_x06da_5keV",
+   "input": "lyso_x06da_5keV/lyso_6_001_master.h5",
+   "wavelength": 2.47924,
+   "ref": {
+    "sgno": 92,
+    "cell": [
+     78.225,
+     78.225,
+     37.897,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 19.36,
+    "completeness": 86.4,
+    "r_meas": 0.064,
+    "cc_half": 0.998,
+    "multiplicity": 8.85,
+    "dmin_low": 7.22,
+    "r_meas_low": 0.047,
+    "cc_half_high": 0.954,
+    "dmin": 2.45,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 2.45,
+    "dmax": 50.0
+   },
+   "tags": [
+    "h5",
+    "lysozyme",
+    "long-wavelength"
+   ],
+   "model": "4axt",
+   "tiers": {
+    "ci": "long wavelength (2.5 A), sulfur anomalous"
+   },
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/lyso_x06da_5keV/lyso_6_001_master.h5"
+  },
+  {
+   "id": "lyso_x06da_ice",
+   "input": "lyso_x06da_ice/lysoC_14_56b5b9_master.h5",
+   "wavelength": 0.95364,
+   "ref": {
+    "sgno": 89,
+    "cell": [
+     78.387,
+     78.387,
+     37.427,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 23.33,
+    "completeness": 100.0,
+    "r_meas": 0.219,
+    "cc_half": 0.998,
+    "multiplicity": 11.86,
+    "dmin_low": 4.26,
+    "r_meas_low": 0.055,
+    "cc_half_high": 0.189,
+    "dmin": 1.431,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 1.431,
+    "dmax": 50.0
+   },
+   "tags": [
+    "h5",
+    "lysozyme"
+   ],
+   "model": "4axt",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/lyso_x06da_ice/lysoC_14_56b5b9_master.h5"
+  },
+  {
+   "id": "lyso_x06da_ref",
+   "input": "lyso_x06da_ref/hewl_35_001_master.h5",
+   "wavelength": 0.95329,
+   "ref": {
+    "sgno": 89,
+    "cell": [
+     78.091,
+     78.091,
+     37.704,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 28.31,
+    "completeness": 100.0,
+    "r_meas": 0.045,
+    "cc_half": 1.0,
+    "multiplicity": 13.76,
+    "dmin_low": 3.58,
+    "r_meas_low": 0.029,
+    "cc_half_high": 0.988,
+    "dmin": 1.2,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 1.2,
+    "dmax": 50.0
+   },
+   "tags": [
+    "h5",
+    "lysozyme"
+   ],
+   "tiers": {
+    "smoke": "lysozyme reference set",
+    "ci": "lysozyme reference, 1.0 A"
+   },
+   "model": "4axt",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/lyso_x06da_ref/hewl_35_001_master.h5"
+  },
+  {
+   "id": "lyso_x10sa_strong",
+   "input": "lyso_x10sa_strong/lyso_5_f6ac7e_master.h5",
+   "wavelength": 0.99988,
+   "ref": {
+    "sgno": 92,
+    "cell": [
+     77.769,
+     77.769,
+     37.442,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "anomalous": false,
+    "isa": 8.63,
+    "completeness": 65.8,
+    "r_meas": 0.112,
+    "cc_half": 0.998,
+    "multiplicity": 11.46,
+    "dmin_low": 3.52,
+    "r_meas_low": 0.077,
+    "cc_half_high": 0.053,
+    "dmin": 1.24,
+    "dmin_rule": "cc_half_0.30",
+    "dmin_xds": 1.18,
+    "dmax": 999.0
+   },
+   "tags": [
+    "h5",
+    "lysozyme"
+   ],
+   "model": "4axt",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/lyso_x10sa_strong/lyso_5_f6ac7e_master.h5"
+  },
+  {
+   "id": "lyso_x06da_half_image",
+   "input": "lyso_x06da_half_image/lyso3_7_b81d83_master.h5",
+   "wavelength": 0.95373,
+   "ref": {
+    "sgno": 96,
+    "cell": [
+     77.74,
+     77.74,
+     37.386,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 6.61,
+    "completeness": 99.6,
+    "r_meas": 0.595,
+    "cc_half": 0.958,
+    "multiplicity": 5.31,
+    "dmin_low": 4.91,
+    "r_meas_low": 0.258,
+    "cc_half_high": 0.128,
+    "dmin": 1.65,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 1.65,
+    "dmax": 50.0
+   },
+   "tags": [
+    "h5",
+    "lysozyme"
+   ],
+   "model": "4axt",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/lyso_x06da_half_image/lyso3_7_b81d83_master.h5"
+  },
+  {
+   "id": "thau_x10sa_16keV",
+   "input": "thau_x10sa_16keV/lyso_4_d2bb9b_master.h5",
+   "wavelength": 0.77491,
+   "ref": {
+    "sgno": 92,
+    "cell": [
+     57.958,
+     57.958,
+     150.547,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "anomalous": false,
+    "isa": 44.51,
+    "completeness": 94.3,
+    "r_meas": 0.072,
+    "cc_half": 1.0,
+    "multiplicity": 18.36,
+    "dmin_low": 3.89,
+    "r_meas_low": 0.027,
+    "cc_half_high": 0.549,
+    "dmin": 1.3,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 1.3,
+    "dmax": 50.0
+   },
+   "tags": [
+    "h5",
+    "thaumatin"
+   ],
+   "model": "5a47",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/thau_x10sa_16keV/lyso_4_d2bb9b_master.h5"
+  },
+  {
+   "id": "thau_x10sa_0p1deg",
+   "input": "thau_x10sa_0p1deg/Thau_9_002_master.h5",
+   "wavelength": 0.99989,
+   "ref": {
+    "sgno": 92,
+    "cell": [
+     58.488,
+     58.488,
+     150.788,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 9.15,
+    "completeness": 99.0,
+    "r_meas": 0.23,
+    "cc_half": 0.997,
+    "multiplicity": 11.37,
+    "dmin_low": 6.51,
+    "r_meas_low": 0.104,
+    "cc_half_high": 0.403,
+    "dmin": 2.197,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 2.197,
+    "dmax": 50.0
+   },
+   "tags": [
+    "h5",
+    "thaumatin"
+   ],
+   "model": "5a47",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/thau_x10sa_0p1deg/Thau_9_002_master.h5"
+  },
+  {
+   "id": "thau_bl1a_6p5keV",
+   "input": "thau_bl1a_6p5keV/JTH14_1p9_50ds_90T_k0_JF4M_01_50001_master.h5",
+   "wavelength": 1.9,
+   "ref": {
+    "sgno": 89,
+    "cell": [
+     58.031,
+     58.031,
+     150.577,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 34.46,
+    "completeness": 91.8,
+    "r_meas": 0.072,
+    "cc_half": 0.999,
+    "multiplicity": 7.95,
+    "dmin_low": 5.33,
+    "r_meas_low": 0.041,
+    "cc_half_high": 0.85,
+    "dmin": 1.78,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 1.78,
+    "dmax": 100.0
+   },
+   "tags": [
+    "h5",
+    "thaumatin",
+    "long-wavelength"
+   ],
+   "model": "5a47",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/thau_bl1a_6p5keV/JTH14_1p9_50ds_90T_k0_JF4M_01_50001_master.h5"
+  },
+  {
+   "id": "thau_bl1a_4p6keV",
+   "input": "thau_bl1a_4p6keV/JTH14_2p7_50ds_19T_k0_JF4M_01_50001_master.h5",
+   "wavelength": 2.7,
+   "ref": {
+    "sgno": 89,
+    "cell": [
+     58.007,
+     58.007,
+     150.511,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 35.64,
+    "completeness": 92.0,
+    "r_meas": 0.062,
+    "cc_half": 0.998,
+    "multiplicity": 7.94,
+    "dmin_low": 7.56,
+    "r_meas_low": 0.039,
+    "cc_half_high": 0.974,
+    "dmin": 2.53,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 2.53,
+    "dmax": 100.0
+   },
+   "tags": [
+    "h5",
+    "thaumatin",
+    "long-wavelength"
+   ],
+   "model": "5a47",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/thau_bl1a_4p6keV/JTH14_2p7_50ds_19T_k0_JF4M_01_50001_master.h5"
+  },
+  {
+   "id": "thau_bl1a_3p8keV",
+   "input": "thau_bl1a_3p8keV/JTH14_3p3_50ds_12T_k0_JF4M_01_50001_master.h5",
+   "wavelength": 3.3,
+   "ref": {
+    "sgno": 89,
+    "cell": [
+     57.895,
+     57.895,
+     150.213,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 30.8,
+    "completeness": 92.2,
+    "r_meas": 0.057,
+    "cc_half": 0.997,
+    "multiplicity": 7.92,
+    "dmin_low": 9.23,
+    "r_meas_low": 0.039,
+    "cc_half_high": 0.993,
+    "dmin": 3.1,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 3.1,
+    "dmax": 100.0
+   },
+   "tags": [
+    "h5",
+    "thaumatin",
+    "long-wavelength"
+   ],
+   "tiers": {
+    "smoke": "long wavelength (3.3 A), KEK BL-1A thaumatin"
+   },
+   "model": "5a47",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/thau_bl1a_3p8keV/JTH14_3p3_50ds_12T_k0_JF4M_01_50001_master.h5"
+  },
+  {
+   "id": "thau_x10sa_injection",
+   "input": "thau_x10sa_injection/lyso_13_0c7e7a_master.h5",
+   "wavelength": 0.99988,
+   "ref": {
+    "sgno": 92,
+    "cell": [
+     57.922,
+     57.922,
+     150.678,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 36.23,
+    "completeness": 86.2,
+    "r_meas": 0.037,
+    "cc_half": 1.0,
+    "multiplicity": 9.96,
+    "dmin_low": 3.83,
+    "r_meas_low": 0.022,
+    "cc_half_high": 0.883,
+    "dmin": 1.28,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 1.28,
+    "dmax": 50.0
+   },
+   "tags": [
+    "h5",
+    "thaumatin"
+   ],
+   "model": "5a47",
+   "tiers": {
+    "ci": "thaumatin, tetragonal P41212"
+   },
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/thau_x10sa_injection/lyso_13_0c7e7a_master.h5"
+  },
+  {
+   "id": "thau_micromax_pink",
+   "input": "thau_micromax_pink/Thau-Thaumatin_2_master.h5",
+   "wavelength": 0.98419,
+   "ref": {
+    "sgno": 92,
+    "cell": [
+     58.784,
+     58.784,
+     152.226,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 21.18,
+    "completeness": 98.5,
+    "r_meas": 0.08,
+    "cc_half": 0.999,
+    "multiplicity": 9.38,
+    "dmin_low": 4.17,
+    "r_meas_low": 0.04,
+    "cc_half_high": 0.522,
+    "dmin": 1.4,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 1.4,
+    "dmax": 50.0
+   },
+   "tags": [
+    "h5",
+    "thaumatin",
+    "pink-beam"
+   ],
+   "tiers": {
+    "smoke": "pink beam",
+    "ci": "pink beam"
+   },
+   "model": "5a47",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/thau_micromax_pink/Thau-Thaumatin_2_master.h5"
+  },
+  {
+   "id": "lyso_micromax_mono",
+   "input": "lyso_micromax_mono/lysozyme-s6_1_master.h5",
+   "wavelength": 0.95447,
+   "tags": [
+    "h5",
+    "lysozyme"
+   ],
+   "ref": {
+    "sgno": 96,
+    "cell": [
+     77.668,
+     77.668,
+     37.486,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 39.93,
+    "completeness": 100.0,
+    "r_meas": 0.047,
+    "cc_half": 1.0,
+    "multiplicity": 6.22,
+    "dmin_low": 4.54,
+    "r_meas_low": 0.023,
+    "cc_half_high": 0.434,
+    "dmin": 1.5,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 1.5,
+    "dmax": 50.0
+   },
+   "model": "4axt",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/lyso_micromax_mono/lysozyme-s6_1_master.h5"
+  },
+  {
+   "id": "lyso_micromax_pink",
+   "input": "lyso_micromax_pink/lysozyme-s6_1_master.h5",
+   "wavelength": 0.95374,
+   "tags": [
+    "h5",
+    "lysozyme",
+    "pink-beam"
+   ],
+   "ref": {
+    "sgno": 96,
+    "cell": [
+     77.654,
+     77.654,
+     37.483,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 37.35,
+    "completeness": 99.9,
+    "r_meas": 0.051,
+    "cc_half": 1.0,
+    "multiplicity": 5.96,
+    "dmin_low": 4.39,
+    "r_meas_low": 0.022,
+    "cc_half_high": 0.418,
+    "dmin": 1.45,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 1.45,
+    "dmax": 50.0
+   },
+   "model": "4axt",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/lyso_micromax_pink/lysozyme-s6_1_master.h5"
+  },
+  {
+   "id": "lysoI_micromax_mono",
+   "input": "lysoI_micromax_mono/lysozyme-Is2_1_master.h5",
+   "wavelength": 0.95447,
+   "tags": [
+    "h5",
+    "lysozyme",
+    "iodine"
+   ],
+   "ref": {
+    "sgno": 96,
+    "cell": [
+     78.335,
+     78.335,
+     37.46,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 31.42,
+    "completeness": 100.0,
+    "r_meas": 0.068,
+    "cc_half": 0.999,
+    "multiplicity": 6.78,
+    "dmin_low": 4.99,
+    "r_meas_low": 0.028,
+    "cc_half_high": 0.498,
+    "dmin": 1.65,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 1.65,
+    "dmax": 50.0
+   },
+   "model": "4axt",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/lysoI_micromax_mono/lysozyme-Is2_1_master.h5"
+  },
+  {
+   "id": "lysoI_micromax_pink",
+   "input": "lysoI_micromax_pink/lysozyme-Is2_1_master.h5",
+   "wavelength": 0.95374,
+   "tags": [
+    "h5",
+    "lysozyme",
+    "iodine",
+    "pink-beam"
+   ],
+   "ref": {
+    "sgno": 96,
+    "cell": [
+     78.302,
+     78.302,
+     37.448,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 29.19,
+    "completeness": 100.0,
+    "r_meas": 0.079,
+    "cc_half": 0.999,
+    "multiplicity": 6.8,
+    "dmin_low": 4.99,
+    "r_meas_low": 0.028,
+    "cc_half_high": 0.465,
+    "dmin": 1.65,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 1.65,
+    "dmax": 50.0
+   },
+   "model": "4axt",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/lysoI_micromax_pink/lysozyme-Is2_1_master.h5"
+  },
+  {
+   "id": "insu_H_x06da_twin",
+   "input": "insu_H_x06da_twin/Ins_H_2_fa9841_master.h5",
+   "wavelength": 0.95375,
+   "ref": {
+    "sgno": 146,
+    "cell": [
+     81.393,
+     81.393,
+     33.272,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "anomalous": true,
+    "isa": 6.82,
+    "completeness": 95.0,
+    "r_meas": 0.118,
+    "cc_half": 0.988,
+    "multiplicity": 3.61,
+    "dmin_low": 4.34,
+    "r_meas_low": 0.106,
+    "cc_half_high": 0.235,
+    "dmin": 1.455,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 1.455,
+    "dmax": 50.0
+   },
+   "tags": [
+    "h5",
+    "insulin"
+   ],
+   "model": "4e7t",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/insu_H_x06da_twin/Ins_H_2_fa9841_master.h5"
+  },
+  {
+   "id": "insu_H_x06da_notwin",
+   "input": "insu_H_x06da_notwin/Ins_H_3_d05684_master.h5",
+   "wavelength": 0.95375,
+   "ref": {
+    "sgno": 146,
+    "cell": [
+     81.378,
+     81.378,
+     33.269,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "anomalous": true,
+    "isa": 17.69,
+    "completeness": 97.4,
+    "r_meas": 0.068,
+    "cc_half": 0.998,
+    "multiplicity": 3.52,
+    "dmin_low": 4.61,
+    "r_meas_low": 0.045,
+    "cc_half_high": 0.225,
+    "dmin": 1.544,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 1.544,
+    "dmax": 50.0
+   },
+   "tags": [
+    "h5",
+    "insulin"
+   ],
+   "tiers": {
+    "smoke": "rhombohedral insulin (H3)"
+   },
+   "model": "4e7t",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/insu_H_x06da_notwin/Ins_H_3_d05684_master.h5"
+  },
+  {
+   "id": "insu_I_x06da_weak",
+   "input": "insu_I_x06da_weak/Ins_16_776a92_master.h5",
+   "wavelength": 0.95373,
+   "ref": {
+    "sgno": 197,
+    "cell": [
+     77.085,
+     77.085,
+     77.085,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "anomalous": false,
+    "isa": 18.91,
+    "completeness": 92.4,
+    "r_meas": 0.401,
+    "cc_half": 0.999,
+    "multiplicity": 29.04,
+    "dmin_low": 3.22,
+    "r_meas_low": 0.054,
+    "cc_half_high": 0.041,
+    "dmin": 1.807,
+    "dmin_rule": "cc_half_0.30",
+    "dmin_xds": 1.08,
+    "dmax": 999.0
+   },
+   "tags": [
+    "h5",
+    "insulin"
+   ],
+   "model": "2bn3",
+   "tiers": {
+    "ci": "body-centred cubic, weak"
+   },
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/insu_I_x06da_weak/Ins_16_776a92_master.h5"
+  },
+  {
+   "id": "insu_I_x06da_low_isa",
+   "input": "insu_I_x06da_low_isa/Ins_I_2_1a530d_master.h5",
+   "wavelength": 0.95375,
+   "ref": {
+    "sgno": 197,
+    "cell": [
+     77.582,
+     77.582,
+     77.582,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 4.15,
+    "completeness": 90.8,
+    "r_meas": 0.22,
+    "cc_half": 0.998,
+    "multiplicity": 13.33,
+    "dmin_low": 3.92,
+    "r_meas_low": 0.167,
+    "cc_half_high": 0.184,
+    "dmin": 1.3,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 1.3,
+    "dmax": 50.0
+   },
+   "tags": [
+    "h5",
+    "insulin"
+   ],
+   "model": "2bn3",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/insu_I_x06da_low_isa/Ins_I_2_1a530d_master.h5"
+  },
+  {
+   "id": "insu_I_x06da_ref",
+   "input": "insu_I_x06da_ref/Ins_I_3_5e90e3_master.h5",
+   "wavelength": 0.95375,
+   "ref": {
+    "sgno": 197,
+    "cell": [
+     77.52,
+     77.52,
+     77.52,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 25.08,
+    "completeness": 100.0,
+    "r_meas": 0.349,
+    "cc_half": 0.998,
+    "multiplicity": 13.82,
+    "dmin_low": 4.82,
+    "r_meas_low": 0.143,
+    "cc_half_high": 0.419,
+    "dmin": 1.621,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 1.621,
+    "dmax": 50.0
+   },
+   "tags": [
+    "h5",
+    "insulin"
+   ],
+   "model": "2bn3",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/insu_I_x06da_ref/Ins_I_3_5e90e3_master.h5"
+  },
+  {
+   "id": "insu_I_x06da_13keV",
+   "input": "insu_I_x06da_13keV/Ins_I_6_001_master.h5",
+   "wavelength": 0.95375,
+   "ref": {
+    "sgno": 197,
+    "cell": [
+     77.468,
+     77.468,
+     77.468,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 18.83,
+    "completeness": 100.0,
+    "r_meas": 0.279,
+    "cc_half": 0.998,
+    "multiplicity": 17.21,
+    "dmin_low": 4.85,
+    "r_meas_low": 0.093,
+    "cc_half_high": 0.248,
+    "dmin": 1.635,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 1.635,
+    "dmax": 50.0
+   },
+   "tags": [
+    "h5",
+    "insulin"
+   ],
+   "model": "2bn3",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/insu_I_x06da_13keV/Ins_I_6_001_master.h5"
+  },
+  {
+   "id": "insu_I_x06da_5keV",
+   "input": "insu_I_x06da_5keV/Ins_I_6_006_master.h5",
+   "wavelength": 2.47923,
+   "ref": {
+    "sgno": 197,
+    "cell": [
+     77.785,
+     77.785,
+     77.785,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 17.54,
+    "completeness": 91.7,
+    "r_meas": 0.073,
+    "cc_half": 0.999,
+    "multiplicity": 11.17,
+    "dmin_low": 7.21,
+    "r_meas_low": 0.048,
+    "cc_half_high": 0.855,
+    "dmin": 2.45,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 2.45,
+    "dmax": 50.0
+   },
+   "tags": [
+    "h5",
+    "insulin",
+    "long-wavelength"
+   ],
+   "model": "2bn3",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/insu_I_x06da_5keV/Ins_I_6_006_master.h5"
+  },
+  {
+   "id": "insu_I_x06da_6keV",
+   "input": "insu_I_x06da_6keV/Ins_I_6_004_master.h5",
+   "wavelength": 2.06648,
+   "ref": {
+    "sgno": 197,
+    "cell": [
+     77.71,
+     77.71,
+     77.71,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 17.95,
+    "completeness": 92.4,
+    "r_meas": 0.065,
+    "cc_half": 0.999,
+    "multiplicity": 12.42,
+    "dmin_low": 6.03,
+    "r_meas_low": 0.047,
+    "cc_half_high": 0.905,
+    "dmin": 2.04,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 2.04,
+    "dmax": 50.0
+   },
+   "tags": [
+    "h5",
+    "insulin",
+    "long-wavelength"
+   ],
+   "model": "2bn3",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/insu_I_x06da_6keV/Ins_I_6_004_master.h5"
+  },
+  {
+   "id": "insu_I_x06da_5keV_2",
+   "input": "insu_I_x06da_5keV_2/Ins_I_7_001_master.h5",
+   "wavelength": 2.47923,
+   "ref": {
+    "sgno": 197,
+    "cell": [
+     77.694,
+     77.694,
+     77.694,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 20.01,
+    "completeness": 91.8,
+    "r_meas": 0.076,
+    "cc_half": 0.999,
+    "multiplicity": 12.73,
+    "dmin_low": 7.21,
+    "r_meas_low": 0.048,
+    "cc_half_high": 0.888,
+    "dmin": 2.45,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 2.45,
+    "dmax": 50.0
+   },
+   "tags": [
+    "h5",
+    "insulin",
+    "long-wavelength"
+   ],
+   "tiers": {
+    "smoke": "cubic insulin at 5 keV (long wavelength), fast"
+   },
+   "model": "2bn3",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/insu_I_x06da_5keV_2/Ins_I_7_001_master.h5"
+  },
+  {
+   "id": "cytc_x10sa",
+   "input": "cytc_x10sa/cytC_10_002_master.h5",
+   "wavelength": 0.99989,
+   "ref": {
+    "sgno": 152,
+    "cell": [
+     83.659,
+     83.659,
+     86.011,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "anomalous": true,
+    "isa": 31.75,
+    "completeness": 99.8,
+    "r_meas": 0.232,
+    "cc_half": 0.999,
+    "multiplicity": 10.65,
+    "dmin_low": 6.05,
+    "r_meas_low": 0.036,
+    "cc_half_high": 0.046,
+    "dmin": 2.267,
+    "dmin_rule": "cc_half_0.30",
+    "dmin_xds": 2.039,
+    "dmax": 50.0
+   },
+   "tags": [
+    "h5",
+    "cytochrome-c"
+   ],
+   "model": "reference_model.cif",
+   "tiers": {
+    "ci": "trigonal P3121 with tNCS; the hand comes from the reference model"
+   },
+   "ref_override": {
+    "sg": "P 32 2 1",
+    "sgno": 154
+   },
+   "ref_override_why": "The reference model (P 32 2 1, three copies) fixes the hand that XDS left arbitrary: the 2-fold of P 32 2 1 holds to measurement noise in every shell and a P 32 six-copy model, twinned or not, fits no better on the same data (in-house analysis 2026-10-13)",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/cytc_x10sa/cytC_10_002_master.h5"
+  },
+  {
+   "id": "cytc_x06da_1",
+   "input": "cytc_x06da_1/cytC_2_0770b5_master.h5",
+   "wavelength": 0.95375,
+   "ref": {
+    "sgno": 152,
+    "cell": [
+     83.836,
+     83.836,
+     86.733,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "anomalous": true,
+    "isa": 24.49,
+    "completeness": 99.9,
+    "r_meas": 0.084,
+    "cc_half": 0.999,
+    "multiplicity": 7.67,
+    "dmin_low": 5.58,
+    "r_meas_low": 0.033,
+    "cc_half_high": 0.366,
+    "dmin": 1.875,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 1.875,
+    "dmax": 50.0
+   },
+   "tags": [
+    "h5",
+    "cytochrome-c"
+   ],
+   "model": "reference_model.cif",
+   "ref_override": {
+    "sg": "P 32 2 1",
+    "sgno": 154
+   },
+   "ref_override_why": "The reference model (P 32 2 1, three copies) fixes the hand that XDS left arbitrary: the 2-fold of P 32 2 1 holds to measurement noise in every shell and a P 32 six-copy model, twinned or not, fits no better on the same data (in-house analysis 2026-10-13)",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/cytc_x06da_1/cytC_2_0770b5_master.h5"
+  },
+  {
+   "id": "cytc_x06da_2",
+   "input": "cytc_x06da_2/cytC_3_874285_master.h5",
+   "wavelength": 0.95375,
+   "ref": {
+    "sgno": 152,
+    "cell": [
+     83.719,
+     83.719,
+     88.617,
+     90.0,
+     90.0,
+     120.0
+    ],
+    "anomalous": true,
+    "isa": 26.98,
+    "completeness": 99.9,
+    "r_meas": 0.097,
+    "cc_half": 0.999,
+    "multiplicity": 7.82,
+    "dmin_low": 5.03,
+    "r_meas_low": 0.032,
+    "cc_half_high": 0.236,
+    "dmin": 1.69,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 1.69,
+    "dmax": 50.0
+   },
+   "tags": [
+    "h5",
+    "cytochrome-c"
+   ],
+   "model": "reference_model.cif",
+   "ref_override": {
+    "sg": "P 32 2 1",
+    "sgno": 154
+   },
+   "ref_override_why": "The reference model (P 32 2 1, three copies) fixes the hand that XDS left arbitrary: the 2-fold of P 32 2 1 holds to measurement noise in every shell and a P 32 six-copy model, twinned or not, fits no better on the same data (in-house analysis 2026-10-13)",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/cytc_x06da_2/cytC_3_874285_master.h5"
+  },
+  {
+   "id": "myob_x10sa",
+   "input": "myob_x10sa/MyoB_13_110ee0_master.h5",
+   "wavelength": 0.99988,
+   "ref": {
+    "sgno": 4,
+    "cell": [
+     35.229,
+     28.461,
+     63.076,
+     90.0,
+     106.504,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 5.21,
+    "completeness": 97.7,
+    "r_meas": 0.247,
+    "cc_half": 0.965,
+    "multiplicity": 3.29,
+    "dmin_low": 5.16,
+    "r_meas_low": 0.186,
+    "cc_half_high": 0.359,
+    "dmin": 1.742,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 1.742,
+    "dmax": 50.0
+   },
+   "tags": [
+    "h5",
+    "myoglobin"
+   ],
+   "model": "4dc8",
+   "tiers": {
+    "ci": "monoclinic P21, Eiger"
+   },
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/myob_x10sa/MyoB_13_110ee0_master.h5"
+  },
+  {
+   "id": "myob_x06da",
+   "input": "myob_x06da/MyoB_9_446b70_master.h5",
+   "wavelength": 0.95365,
+   "ref": {
+    "sgno": 3,
+    "cell": [
+     35.182,
+     28.544,
+     62.83,
+     90.0,
+     106.138,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 7.59,
+    "completeness": 99.4,
+    "r_meas": 0.232,
+    "cc_half": 0.987,
+    "multiplicity": 3.47,
+    "dmin_low": 4.23,
+    "r_meas_low": 0.105,
+    "cc_half_high": 0.267,
+    "dmin": 1.422,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 1.422,
+    "dmax": 50.0
+   },
+   "tags": [
+    "h5",
+    "myoglobin"
+   ],
+   "tiers": {
+    "smoke": "monoclinic myoglobin, screw not arbitrable by XDS"
+   },
+   "ref_override": {
+    "sg": "P 1 21 1",
+    "sgno": 4
+   },
+   "ref_override_why": "myoglobin, P 1 21 1. XDS does not judge screw axes (it reports P 2)",
+   "model": "4dc8",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/myob_x06da/MyoB_9_446b70_master.h5"
+  },
+  {
+   "id": "myob_x06da_powder_1",
+   "input": "myob_x06da_powder_1/MyoB2-1_75979a_master.h5",
+   "wavelength": 0.95373,
+   "ref": {
+    "sgno": 1,
+    "cell": [
+     28.705,
+     34.796,
+     64.373,
+     74.314,
+     89.879,
+     90.057
+    ],
+    "anomalous": false,
+    "isa": 5.54,
+    "completeness": 74.2,
+    "r_meas": 0.493,
+    "cc_half": 0.966,
+    "multiplicity": 2.87,
+    "dmin_low": 4.44,
+    "r_meas_low": 0.125,
+    "cc_half_high": 0.953,
+    "dmin": 1.495,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 1.495,
+    "dmax": 50.0
+   },
+   "tags": [
+    "h5",
+    "myoglobin",
+    "twin"
+   ],
+   "tiers": {
+    "smoke": "known hard: triclinic twin"
+   },
+   "ref_override": {
+    "sg": "P 1 21 1",
+    "sgno": 4,
+    "cell": [
+     35.14,
+     28.88,
+     64.64,
+     90.0,
+     105.9,
+     90.0
+    ]
+   },
+   "ref_override_why": "myoglobin, P 1 21 1. XDS indexed this sweep (a powder-contaminated crystal) in P 1 on a reduced cell (28.7 34.8 64.4 74.3 89.9 90.1); the monoclinic cell is that cell's conventional setting",
+   "model": "4dc8",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/myob_x06da_powder_1/MyoB2-1_75979a_master.h5"
+  },
+  {
+   "id": "myob_x06da_powder_2",
+   "input": "myob_x06da_powder_2/MyoB2-2_5ddd7d_master.h5",
+   "wavelength": 0.95373,
+   "ref": {
+    "sgno": 3,
+    "cell": [
+     35.576,
+     28.811,
+     63.529,
+     90.0,
+     105.593,
+     90.0
+    ],
+    "anomalous": false,
+    "isa": 2.19,
+    "completeness": 58.0,
+    "r_meas": 1.106,
+    "cc_half": 0.655,
+    "multiplicity": 4.71,
+    "dmin_low": 2.98,
+    "r_meas_low": 0.706,
+    "cc_half_high": 0.788,
+    "dmin": 0.99,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 0.99,
+    "dmax": 999.0
+   },
+   "tags": [
+    "h5",
+    "myoglobin",
+    "twin"
+   ],
+   "ref_override": {
+    "sg": "P 1 21 1",
+    "sgno": 4
+   },
+   "ref_override_why": "myoglobin, P 1 21 1. XDS does not judge screw axes (it reports P 2)",
+   "model": "4dc8",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/myob_x06da_powder_2/MyoB2-2_5ddd7d_master.h5"
+  },
+  {
+   "id": "myob_x06da_split",
+   "input": "myob_x06da_split/MyoB2-4_079740_master.h5",
+   "wavelength": 0.95373,
+   "ref": {
+    "sgno": 3,
+    "cell": [
+     35.39,
+     28.783,
+     63.626,
+     90.0,
+     105.544,
+     90.0
+    ],
+    "anomalous": false,
+    "isa": 12.41,
+    "completeness": 77.7,
+    "r_meas": 0.577,
+    "cc_half": 0.984,
+    "multiplicity": 4.38,
+    "dmin_low": 4.48,
+    "r_meas_low": 0.091,
+    "cc_half_high": 0.994,
+    "dmin": 1.506,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 1.506,
+    "dmax": 50.0
+   },
+   "tags": [
+    "h5",
+    "myoglobin",
+    "twin"
+   ],
+   "ref_override": {
+    "sg": "P 1 21 1",
+    "sgno": 4
+   },
+   "ref_override_why": "myoglobin, P 1 21 1. XDS does not judge screw axes (it reports P 2)",
+   "model": "4dc8",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/myob_x06da_split/MyoB2-4_079740_master.h5"
+  },
+  {
+   "id": "myob_x06da_sparse",
+   "input": "myob_x06da_sparse/MyoB2-5_7cef9c_master.h5",
+   "wavelength": 0.95373,
+   "ref": {
+    "sgno": 3,
+    "cell": [
+     35.388,
+     28.752,
+     64.083,
+     90.0,
+     106.352,
+     90.0
+    ],
+    "anomalous": false,
+    "isa": 5.46,
+    "completeness": 73.7,
+    "r_meas": 0.326,
+    "cc_half": 0.972,
+    "multiplicity": 5.21,
+    "dmin_low": 5.92,
+    "r_meas_low": 0.146,
+    "cc_half_high": 0.254,
+    "dmin": 2.0,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 2.0,
+    "dmax": 50.0
+   },
+   "tags": [
+    "h5",
+    "myoglobin",
+    "twin"
+   ],
+   "ref_override": {
+    "sg": "P 1 21 1",
+    "sgno": 4
+   },
+   "ref_override_why": "myoglobin, P 1 21 1. XDS does not judge screw axes (it reports P 2)",
+   "model": "4dc8",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/myob_x06da_sparse/MyoB2-5_7cef9c_master.h5"
+  },
+  {
+   "id": "nothing_2",
+   "input": "nothing_2/test-28_3400ac_master.h5",
+   "wavelength": 0.99988,
+   "expect": "no_lattice",
+   "tags": [
+    "h5",
+    "control"
+   ],
+   "tiers": {
+    "ci": "no-crystal control: must report no lattice"
+   },
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/nothing_2/test-28_3400ac_master.h5"
+  },
+  {
+   "id": "nothing_1",
+   "input": "nothing_1/test-28_9bf604_master.h5",
+   "wavelength": 0.99988,
+   "expect": "no_lattice",
+   "tags": [
+    "h5",
+    "control"
+   ],
+   "tiers": {
+    "ci": "no-crystal control: must report no lattice"
+   },
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/nothing_1/test-28_9bf604_master.h5"
+  },
+  {
+   "id": "aspirin_x10sa_20keV",
+   "input": "aspirin_x10sa_20keV/aspirin_1_002_master.h5",
+   "wavelength": 0.61993,
+   "cod": "7050897",
+   "tags": [
+    "h5",
+    "monoclinic",
+    "small-molecule"
+   ],
+   "ref": {
+    "sgno": 4,
+    "cell": [
+     11.262,
+     6.543,
+     11.257,
+     90.0,
+     95.916,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 27.4,
+    "completeness": 84.0,
+    "r_meas": 0.033,
+    "cc_half": 0.999,
+    "multiplicity": 3.14,
+    "dmin_low": 2.01,
+    "r_meas_low": 0.033,
+    "cc_half_high": 0.997,
+    "dmin": 0.68,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 0.68,
+    "dmax": 50.0
+   },
+   "ref_override": {
+    "sg": "P 1 21/c 1",
+    "sgno": 14
+   },
+   "ref_override_why": "aspirin form I, P 21/c; COD 7050897 - C. C. Wilson, New J. Chem. 26 (2002) 1733-1739, doi:10.1039/b203775k. XDS reports only Sohncke groups (P 21)",
+   "tiers": {
+    "ci": "small molecule, centrosymmetric P21/c"
+   },
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/aspirin_x10sa_20keV/aspirin_1_002_master.h5"
+  },
+  {
+   "id": "aspirin_x10sa_25keV",
+   "input": "aspirin_x10sa_25keV/aspirin_1_001_master.h5",
+   "wavelength": 0.49594,
+   "cod": "7050897",
+   "tags": [
+    "h5",
+    "monoclinic",
+    "small-molecule"
+   ],
+   "ref": {
+    "sgno": 4,
+    "cell": [
+     11.255,
+     6.541,
+     11.259,
+     90.0,
+     95.916,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 29.25,
+    "completeness": 86.6,
+    "r_meas": 0.034,
+    "cc_half": 0.999,
+    "multiplicity": 3.15,
+    "dmin_low": 1.63,
+    "r_meas_low": 0.032,
+    "cc_half_high": 0.994,
+    "dmin": 0.55,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 0.55,
+    "dmax": 50.0
+   },
+   "ref_override": {
+    "sg": "P 1 21/c 1",
+    "sgno": 14
+   },
+   "ref_override_why": "aspirin form I, P 21/c; COD 7050897 - C. C. Wilson, New J. Chem. 26 (2002) 1733-1739, doi:10.1039/b203775k. XDS reports only Sohncke groups (P 21)",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/aspirin_x10sa_25keV/aspirin_1_001_master.h5"
+  },
+  {
+   "id": "citricacid_x10sa_20keV",
+   "input": "citricacid_x10sa_20keV/citricacid_1_005_master.h5",
+   "wavelength": 0.61993,
+   "cod": "5000063",
+   "tags": [
+    "h5",
+    "monoclinic",
+    "small-molecule"
+   ],
+   "ref": {
+    "sgno": 4,
+    "cell": [
+     11.454,
+     5.579,
+     12.67,
+     90.0,
+     111.587,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 20.44,
+    "completeness": 82.0,
+    "r_meas": 0.041,
+    "cc_half": 0.997,
+    "multiplicity": 3.1,
+    "dmin_low": 2.02,
+    "r_meas_low": 0.05,
+    "cc_half_high": 0.997,
+    "dmin": 0.68,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 0.68,
+    "dmax": 50.0
+   },
+   "ref_override": {
+    "sg": "P 1 21/c 1",
+    "sgno": 14
+   },
+   "ref_override_why": "anhydrous citric acid, P 21/a (P 21/c in the standard setting); COD 5000063 - J. P. Glusker, J. A. Minkin, A. L. Patterson, Acta Cryst. B25 (1969) 1066-1072, doi:10.1107/S0567740869003542. XDS reports only Sohncke groups (P 21)",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/citricacid_x10sa_20keV/citricacid_1_005_master.h5"
+  },
+  {
+   "id": "hepes_x10sa_20keV",
+   "input": "hepes_x10sa_20keV/hepes_1_004_master.h5",
+   "wavelength": 0.61993,
+   "cod": "2224210",
+   "tags": [
+    "h5",
+    "orthorhombic",
+    "small-molecule"
+   ],
+   "ref": {
+    "sgno": 19,
+    "cell": [
+     8.348,
+     9.575,
+     27.068,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 28.49,
+    "completeness": 91.8,
+    "r_meas": 0.031,
+    "cc_half": 0.999,
+    "multiplicity": 5.66,
+    "dmin_low": 2.0,
+    "r_meas_low": 0.037,
+    "cc_half_high": 0.998,
+    "dmin": 0.68,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 0.68,
+    "dmax": 50.0
+   },
+   "ref_override": {
+    "sg": "P b c a",
+    "sgno": 61
+   },
+   "ref_override_why": "HEPES, P b c a; COD 2224210 (100 K, 8.341 9.567 27.066) - P. Sledz, T. Minor, M. Chruszcz, Acta Cryst. E65 (2009) o3027-o3028, doi:10.1107/S1600536809042512. XDS reports only Sohncke groups (P 21 21 21)",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/hepes_x10sa_20keV/hepes_1_004_master.h5"
+  },
+  {
+   "id": "yag_x10sa_20keV",
+   "input": "yag_x10sa_20keV/yag_2_004_master.h5",
+   "wavelength": 0.61993,
+   "cod": "2003066",
+   "tags": [
+    "h5",
+    "cubic",
+    "small-molecule"
+   ],
+   "ref": {
+    "sgno": 211,
+    "cell": [
+     11.997,
+     11.997,
+     11.997,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 3.18,
+    "completeness": 99.0,
+    "r_meas": 0.432,
+    "cc_half": 0.947,
+    "multiplicity": 28.44,
+    "dmin_low": 1.99,
+    "r_meas_low": 0.436,
+    "cc_half_high": 0.885,
+    "dmin": 0.68,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 0.68,
+    "dmax": 50.0
+   },
+   "ref_override": {
+    "sg": "I a -3 d",
+    "sgno": 230
+   },
+   "ref_override_why": "Y3Al5O12 garnet, I a -3 d; COD 2003066 - A. Nakatsuka, A. Yoshiasa, T. Yamanaka, Acta Cryst. B55 (1999) 266-272, doi:10.1107/S0108768198012567. XDS reports only Sohncke groups (I 4 3 2)",
+   "tiers": {
+    "ci": "small molecule, cubic Ia-3d, 0.66 A"
+   },
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/yag_x10sa_20keV/yag_2_004_master.h5"
+  },
+  {
+   "id": "kdp_x10sa_20keV",
+   "input": "kdp_x10sa_20keV/kdp_1_003_master.h5",
+   "wavelength": 0.61993,
+   "cod": "9009999",
+   "tags": [
+    "h5",
+    "tetragonal",
+    "small-molecule"
+   ],
+   "ref": {
+    "sgno": 98,
+    "cell": [
+     7.425,
+     7.425,
+     6.924,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "anomalous": true,
+    "isa": 4.1,
+    "completeness": 99.2,
+    "r_meas": 0.241,
+    "cc_half": 0.969,
+    "multiplicity": 6.14,
+    "dmin_low": 2.06,
+    "r_meas_low": 0.172,
+    "cc_half_high": 0.911,
+    "dmin": 0.74,
+    "dmin_rule": "xds_range",
+    "dmin_xds": 0.74,
+    "dmax": 50.0
+   },
+   "ref_override": {
+    "sg": "I -4 2 d",
+    "sgno": 122
+   },
+   "ref_override_why": "KH2PO4 (KDP), tetragonal paraelectric phase, I -4 2 d; COD 9009999 - R. J. Nelmes, G. M. Meyer, J. E. Tibballs, J. Phys. C 15 (1982) 59-75, doi:10.1088/0022-3719/15/1/005. XDS reports only Sohncke groups (I 41 2 2)",
+   "tiers": {
+    "ci": "small molecule, tetragonal I-42d; I41md has the same absences"
+   },
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/kdp_x10sa_20keV/kdp_1_003_master.h5"
+  },
+  {
+   "id": "lcystine_x10sa_20keV",
+   "input": "lcystine_x10sa_20keV/lcystine_2_004_master.h5",
+   "wavelength": 0.61993,
+   "cod": "1513328",
+   "tags": [
+    "h5",
+    "hexagonal",
+    "small-molecule"
+   ],
+   "ref_override": {
+    "sg": "P 61 2 2",
+    "sgno": 178,
+    "cell": [
+     5.422,
+     5.422,
+     56.275,
+     90.0,
+     90.0,
+     120.0
+    ]
+   },
+   "ref_override_why": "hexagonal L-cystine, P 61 2 2; COD 5000005 - B. M. Oughton and P. M. Harrison, Acta Cryst. 12 (1959) 396-404, doi:10.1107/S0365110X59001177. No XDS reference: XDS indexes under 10% of the spots of either sweep, so the row is scored on lattice and symmetry only",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/lcystine_x10sa_20keV/lcystine_2_004_master.h5"
+  },
+  {
+   "id": "lcystine_x10sa_25keV",
+   "input": "lcystine_x10sa_25keV/lcystine_2_003_master.h5",
+   "wavelength": 0.49594,
+   "cod": "1513328",
+   "tags": [
+    "h5",
+    "hexagonal",
+    "small-molecule"
+   ],
+   "ref_override": {
+    "sg": "P 61 2 2",
+    "sgno": 178,
+    "cell": [
+     5.422,
+     5.422,
+     56.275,
+     90.0,
+     90.0,
+     120.0
+    ]
+   },
+   "ref_override_why": "hexagonal L-cystine, P 61 2 2; COD 5000005 - B. M. Oughton and P. M. Harrison, Acta Cryst. 12 (1959) 396-404, doi:10.1107/S0365110X59001177. No XDS reference: XDS indexes under 10% of the spots of either sweep, so the row is scored on lattice and symmetry only",
+   "arm": "inhouse",
+   "reference": "xds",
+   "input_path": "/data/inhouse/lcystine_x10sa_25keV/lcystine_2_003_master.h5"
+  }
+ ]
+}

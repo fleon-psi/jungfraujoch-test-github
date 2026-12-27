@@ -1,0 +1,4 @@
+Alternative indexing scores relative to reference
+       Alternative reindexing        Lklhd      CC     R(E^2)    Number Cell_deviation
+ 1              [h,k,l]              0.500    0.744    0.691     62436      0.18
+ 2              [k,h,-l]             0.500    0.746    0.692     62436      0.18
