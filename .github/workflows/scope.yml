@@ -1,0 +1,59 @@
+name: Cache scope
+
+# Throw-away: which branch sees whose cache entries, and who wins when several jobs save one key?
+on: push
+
+permissions:
+  actions: read
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  look:
+    name: look
+    runs-on: ubuntu-latest
+    steps:
+      - id: main
+        uses: actions/cache/restore@v6
+        with: { path: d, key: from-main, lookup-only: true }
+      - id: a
+        uses: actions/cache/restore@v6
+        with: { path: d, key: shared-2, enableCrossOsArchive: true, lookup-only: true }
+      - run: |
+          echo "::notice title=${{ github.ref_name }}::entry of main: ${{ steps.main.outputs.cache-hit || 'no' }}, entry of cache-a: ${{ steps.a.outputs.cache-hit || 'no' }}"
+          rm -rf d; mkdir d; head -c 50M /dev/urandom > d/file
+      - if: github.ref_name == 'main'
+        uses: actions/cache/save@v6
+        with: { path: d, key: from-main }
+  race:
+    name: race ${{ matrix.n }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: { n: [1, 2, 3] }
+    steps:
+      - run: mkdir d; head -c 300M /dev/urandom > d/file; echo ${{ matrix.n }} > d/who; while [ $(($(date +%s) % 30)) -ne 0 ]; do sleep 0.2; done
+      - uses: actions/cache/save@v6
+        with: { path: d, key: 'race-${{ github.run_id }}' }
+  report:
+    name: report
+    needs: [look, race]
+    if: always()
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      R: repos/${{ github.repository }}/actions
+    steps:
+      - uses: actions/cache/restore@v6
+        with: { path: d, key: 'race-${{ github.run_id }}' }
+      - shell: bash {0}
+        run: |
+          echo "race won by $(cat d/who)" > out
+          for id in $(gh api "$R/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[] | select(.name|startswith("race")) | .id'); do
+            echo "== $id"; gh api "$R/jobs/$id/logs" | cut -c30- | grep -iE "cache|failed|warning|sent" | grep -v "actions/cache" | tail -8
+          done >> out 2>&1
+          gh api "$R/caches?per_page=50" --jq '.actions_caches[] | "\(.key[0:24]) \(.ref) \(.size_in_bytes/1e6|floor) MB"' >> out 2>&1
+          gh api "$R/cache/usage" --jq '"in use: \(.active_caches_size_in_bytes/1e6|floor) MB in \(.active_caches_count)"' >> out 2>&1
+          echo "::notice title=report::$(cut -c1-200 out | sed 's/%/%25/g; s/$/%0A/' | tr -d '\r\n')"
