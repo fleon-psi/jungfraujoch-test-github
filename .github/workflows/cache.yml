@@ -1,0 +1,111 @@
+name: Cache
+
+# Throw-away: how does GitHub's cache behave? With one file of 583 MB from Zenodo.
+on: push
+
+permissions:
+  actions: read
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  URL: https://zenodo.org/records/18652652/files/ASP0887_09_0114_data_000001.h5?download=1
+  MD5: 1801a5d9e3af86394ecbb615853920c7
+
+jobs:
+  seed:
+    name: seed
+    runs-on: ubuntu-latest
+    steps:
+      - name: Look for the shared entry
+        id: look
+        uses: actions/cache/restore@v6
+        with: { path: d, key: one-for-all, enableCrossOsArchive: true, lookup-only: true }
+      - name: "Found: ${{ steps.look.outputs.cache-hit || 'no' }}"
+        run: "true"
+      - name: Download from Zenodo
+        run: |
+          mkdir d
+          curl -fsSL --retry 5 -o d/file.h5 "$URL"
+          echo "$MD5  d/file.h5" | md5sum -c
+      - name: Save for all platforms
+        uses: actions/cache/save@v6
+        with: { path: d, key: one-for-all, enableCrossOsArchive: true }
+      - name: Save the same key again
+        uses: actions/cache/save@v6
+        with: { path: d, key: one-for-all, enableCrossOsArchive: true }
+      - name: Save without the option for all platforms
+        uses: actions/cache/save@v6
+        with: { path: d, key: linux-only }
+
+  restore:
+    name: restore ${{ matrix.runner }}
+    needs: seed
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-latest]
+    steps:
+      - name: Restore the shared entry
+        id: shared
+        uses: actions/cache/restore@v6
+        with: { path: d, key: one-for-all, enableCrossOsArchive: true }
+      - name: "Shared found: ${{ steps.shared.outputs.cache-hit || 'no' }}"
+        run: ls -l d; (md5sum d/file.h5 || md5 -r d/file.h5) | grep "$MD5"; rm -r d
+      - name: Restore the entry saved without the option
+        id: own
+        uses: actions/cache/restore@v6
+        with: { path: d, key: linux-only }
+      - name: "Own found: ${{ steps.own.outputs.cache-hit || 'no' }}"
+        run: "true"
+      - name: Restore the shared entry to another path
+        id: path
+        uses: actions/cache/restore@v6
+        with: { path: other, key: one-for-all, enableCrossOsArchive: true, lookup-only: true }
+      - name: "Other path found: ${{ steps.path.outputs.cache-hit || 'no' }}"
+        run: "true"
+
+  # Three jobs that save one key at the same time
+  race:
+    name: race ${{ matrix.n }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        n: [1, 2, 3]
+    steps:
+      - run: mkdir d; head -c 300M /dev/urandom > d/file; echo ${{ matrix.n }} > d/who
+      - name: Race
+        uses: actions/cache/save@v6
+        with: { path: d, key: 'race-${{ github.run_id }}' }
+
+  report:
+    name: report
+    needs: [seed, restore, race]
+    if: always()
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Who won the race
+        uses: actions/cache/restore@v6
+        with: { path: d, key: 'race-${{ github.run_id }}' }
+      - run: |
+          enc() { cut -c1-220 | sed 's/%/%25/g; s/$/%0A/' | tr -d '\r\n'; }
+          gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/jobs?per_page=50" > jobs.json
+          jq -r '.jobs[] | .name as $n | .steps[] | select(.completed_at and (.name|test("ound|estore|ave|Race|Zenodo"))) | "\($n) | \(.name) | \(.conclusion) | \((.completed_at|sub("\\.[0-9]+";"")|fromdate) - (.started_at|sub("\\.[0-9]+";"")|fromdate)) s"' jobs.json | grep -v "| Post" | enc > steps.txt
+          echo "::notice title=steps::$(cat steps.txt)"
+          for id in $(jq -r '.jobs[] | select(.status=="completed") | .id' jobs.json); do
+            jq -r ".jobs[] | select(.id==$id) | \"== \" + .name" jobs.json
+            gh api "repos/$GH_REPO/actions/jobs/$id/logs" | cut -c30- | grep -iE "cache (size|not|saved|restored|hit|found)|failed to|warning|unable|MBs/sec|Received .*100" | tail -14
+          done > log.txt 2>&1
+          split -l 45 log.txt part.
+          for p in part.*; do echo "::notice title=log $p::$(enc < $p)"; done
+          (gh api "repos/$GH_REPO/actions/caches?per_page=50" --jq '.actions_caches[] | "\(.key) \(.ref) \(.size_in_bytes/1e6|floor) MB \(.version[0:8])"'
+           gh api "repos/$GH_REPO/actions/cache/usage" --jq '"in use: \(.active_caches_size_in_bytes/1e6|floor) MB in \(.active_caches_count)"'
+           echo "race won by $(cat d/who)") 2>&1 | enc > caches.txt
+          echo "::notice title=caches::$(cat caches.txt)"
