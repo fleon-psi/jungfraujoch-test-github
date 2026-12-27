@@ -28,6 +28,7 @@ jobs:
         shell: pwsh
         run: |
           cmake -DDEST=ci-tools -P docker/windows-tools.cmake
+      # The compiler of Visual Studio 2022, which 2026 has too: CUDA 13.3 fails with 14.52 of 2026
       # -products *: without it vswhere does not report the Build Tools edition
       - name: Environment of the build
         shell: pwsh
@@ -36,9 +37,7 @@ jobs:
           $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           if (-not $vs) { throw 'Visual Studio with C++ not found' }
           @(
-            "@call `"$vs\VC\Auxiliary\Build\vcvars64.bat`""
-            '@set "CC=cl"'
-            '@set "CXX=cl"'
+            "@call `"$vs\VC\Auxiliary\Build\vcvars64.bat`" -vcvars_ver=14.44"
             "@set `"CUDA_PATH=$PWD\ci-tools\cuda`""
             "@set `"PATH=$PWD\ci-tools\nsis;$PWD\ci-tools\qt\bin;%PATH%`""
           ) | Set-Content -Encoding ascii ci-tools\env.cmd
@@ -56,9 +55,8 @@ jobs:
         run: |
           $log = @(Get-Content configure.log)
           $log
-          $at = [Array]::FindIndex($log, [Predicate[string]] { param($l) $l -match 'CMake Error' })
           $head = ($log | Select-Object -First 12) -join '%0A'
-          $error_text = ($log | Select-Object -Skip ([Math]::Max($at, 0)) -First 60) -join '%0A'
+          $error_text = ($log | Where-Object { $_ -match 'error|fatal' } | Select-Object -First 30) -join '%0A'
           Write-Output "::error title=start::$head"
           Write-Output "::error title=error::$error_text"
       - name: Build
