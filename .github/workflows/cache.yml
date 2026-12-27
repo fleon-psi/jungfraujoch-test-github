@@ -18,28 +18,34 @@ env:
 jobs:
   seed:
     name: seed
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - name: Look for the shared entry
         id: look
         uses: actions/cache/restore@v6
-        with: { path: d, key: one-for-all, enableCrossOsArchive: true, lookup-only: true }
+        with: { path: d, key: shared-2, enableCrossOsArchive: true, lookup-only: true }
       - name: "Found: ${{ steps.look.outputs.cache-hit || 'no' }}"
         run: "true"
       - name: Download from Zenodo
         run: |
           mkdir d
-          curl -fsSL --retry 5 -o d/file.h5 "$URL"
+          # Slower than 1 MB/s for 20 s: give up, and go on with a new connection
+          for i in {1..30}; do
+            curl -fsSL --speed-limit 1000000 --speed-time 20 -C - -o d/file.h5 "$URL" && break
+            echo "attempt $i: code $?, $(stat -c %s d/file.h5) bytes" | tee -a attempts.txt; sleep 2
+          done
+          echo "::notice title=attempts::$(sed 's/$/%0A/' attempts.txt 2>/dev/null | tr -d '\n')"
           echo "$MD5  d/file.h5" | md5sum -c
       - name: Save for all platforms
         uses: actions/cache/save@v6
-        with: { path: d, key: one-for-all, enableCrossOsArchive: true }
+        with: { path: d, key: shared-2, enableCrossOsArchive: true }
       - name: Save the same key again
         uses: actions/cache/save@v6
-        with: { path: d, key: one-for-all, enableCrossOsArchive: true }
+        with: { path: d, key: shared-2, enableCrossOsArchive: true }
       - name: Save without the option for all platforms
         uses: actions/cache/save@v6
-        with: { path: d, key: linux-only }
+        with: { path: d, key: linux-2 }
 
   restore:
     name: restore ${{ matrix.runner }}
@@ -53,19 +59,19 @@ jobs:
       - name: Restore the shared entry
         id: shared
         uses: actions/cache/restore@v6
-        with: { path: d, key: one-for-all, enableCrossOsArchive: true }
+        with: { path: d, key: shared-2, enableCrossOsArchive: true }
       - name: "Shared found: ${{ steps.shared.outputs.cache-hit || 'no' }}"
         run: ls -l d; (md5sum d/file.h5 || md5 -r d/file.h5) | grep "$MD5"; rm -r d
       - name: Restore the entry saved without the option
         id: own
         uses: actions/cache/restore@v6
-        with: { path: d, key: linux-only }
+        with: { path: d, key: linux-2 }
       - name: "Own found: ${{ steps.own.outputs.cache-hit || 'no' }}"
         run: "true"
       - name: Restore the shared entry to another path
         id: path
         uses: actions/cache/restore@v6
-        with: { path: other, key: one-for-all, enableCrossOsArchive: true, lookup-only: true }
+        with: { path: other, key: shared-2, enableCrossOsArchive: true, lookup-only: true }
       - name: "Other path found: ${{ steps.path.outputs.cache-hit || 'no' }}"
         run: "true"
 
