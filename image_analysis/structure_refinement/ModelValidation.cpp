@@ -2389,18 +2389,14 @@ std::vector<size_t> OtherCardsTotalMemory(int device) {
     return out;
 }
 
-namespace {
-
 // The warm-up last started (WarmUpModelValidation); invalid before the first.
-std::mutex warm_up_m;
-std::shared_future<void> warm_up;
+static std::mutex warm_up_m;
+static std::shared_future<void> warm_up;
 
-std::shared_future<void> LastWarmUp() {
+static std::shared_future<void> LastWarmUp() {
     std::lock_guard lock(warm_up_m);
     return warm_up;
 }
-
-} // namespace
 
 ModelValidationResult ValidateAgainstModel(const std::vector<MergedReflection> &merged,
                                            const UnitCell &cell,
@@ -2516,18 +2512,14 @@ void WarmUpModelValidation(std::shared_ptr<const RugnuxModel> model, size_t nthr
 #endif
 }
 
-namespace {
-
 // The reindexing operator as it reads on Miller indices ("k,h,-l" rather than "y,x,-z").
-std::string hkl_triplet(const gemmi::Op &op) {
+static std::string hkl_triplet(const gemmi::Op &op) {
     std::string t = op.triplet();
     std::replace(t.begin(), t.end(), 'x', 'h');
     std::replace(t.begin(), t.end(), 'y', 'k');
     std::replace(t.begin(), t.end(), 'z', 'l');
     return t;
 }
-
-}  // namespace
 
 const gemmi::SpaceGroup *AdoptModelFrame(const ModelValidationResult &validation,
                                          std::vector<MergedReflection> &merged,

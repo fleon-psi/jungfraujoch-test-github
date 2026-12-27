@@ -63,6 +63,7 @@ jobs:
         shell: cmd
         run: |
           call ci-tools\env.cmd
+          cmake --build build --target image_analysis/structure_refinement/CMakeFiles/JFJochStructureRefinement.dir/ModelValidation.cpp.obj > build.log 2>&1 || exit /b 1
           cmake --build build -- -k 0 > build.log 2>&1 || exit /b 1
       # As an annotation, which can be read without a login
       - name: Why the build failed
