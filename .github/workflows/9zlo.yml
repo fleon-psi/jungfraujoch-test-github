@@ -1,0 +1,75 @@
+name: 9ZLO
+
+# Throw-away: can GitHub's runners fetch 9ZLO (10.8 GB) from Zenodo and process it?
+on: push
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  rugnux:
+    name: ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-latest, archive: rugnux-0.0.1-linux-x86_64-cuda12.tgz }
+          - { runner: ubuntu-24.04-arm, archive: rugnux-0.0.1-linux-aarch64-cuda12.tgz }
+          - { runner: windows-latest, archive: rugnux-0.0.1-win64-cuda13.zip }
+          - { runner: macos-latest, archive: rugnux-0.0.1-macos-arm64-cpu.tgz }
+    steps:
+      - uses: actions/checkout@v7
+      - name: Machine and program
+        run: |
+          df -h . | tail -1 | tee disk.txt
+          (nproc || sysctl -n hw.ncpu hw.memsize; free -g | sed -n 2p; grep -m1 "model name" /proc/cpuinfo || sysctl -n machdep.cpu.brand_string) 2>/dev/null | tee -a disk.txt || true
+          mkdir program
+          cd program
+          curl -fsSL --retry 5 -o archive https://gitea.psi.ch/mx/Jungfraujoch/releases/download/0.0.1/${{ matrix.archive }}
+          cmake -E tar xf archive
+      # Four at a time. -C -: go on where a broken download stopped
+      - name: Download from Zenodo
+        run: |
+          mkdir 9zlo
+          cd 9zlo
+          start=$(date +%s)
+          awk '{print $2}' ../9zlo.md5 | tr -d '\r' | xargs -P 4 -I @ curl -fsSL --retry 10 --retry-all-errors --retry-delay 60 -C - -o @ 'https://zenodo.org/records/18652652/files/@?download=1'
+          echo "download $(($(date +%s) - start)) s" >> ../disk.txt
+          tr -d '\r' < ../9zlo.md5 > list
+          (md5sum -c list || md5 -r *.h5 | diff - <(sed 's/  / /' list))
+          df -h . | tail -1 >> ../disk.txt
+      - name: Run rugnux
+        run: |
+          rugnux=$(find program -name rugnux -type f -o -name rugnux.exe)
+          # The largest memory in use, sampled
+          (while sleep 5; do
+             case $RUNNER_OS in
+               Linux) awk '/MemTotal/{t=$2}/MemAvailable/{print int((t-$2)/1024)}' /proc/meminfo;;
+               macOS) ps -axo rss,comm | awk '/rugnux/{s+=$1}END{print int(s/1024)}';;
+               Windows) tasklist //FI "IMAGENAME eq rugnux.exe" //FO CSV //NH | sed 's/.*"\([0-9,.]*\) K".*/\1/' | tr -d ',.' | awk '{print int($1/1024)}';;
+             esac; done > memory.txt) 2>/dev/null &
+          "$rugnux" -o result 9zlo/ASP0887_09_0114_master.h5 2>&1 | tee output.txt
+      - name: Result
+        if: always()
+        run: |
+          enc() { cut -c1-200 | sed 's/%/%25/g; s/$/%0A/' | tr -d '\r\n'; }
+          (cat disk.txt; df -h . | tail -1; echo "memory: $(sort -n memory.txt | tail -1) MB"; grep -E "Step|done in" output.txt | cut -c14-) | enc > a.txt
+          sed -n '/  Result  /,/  Wall time  /p' output.txt | cut -c14- | enc > b.txt
+          echo "::notice title=${{ matrix.runner }} machine and steps::$(cat a.txt)"
+          echo "::notice title=${{ matrix.runner }} result::$(cat b.txt)"
+          echo "::notice title=${{ matrix.runner }} end::$(tail -n 12 output.txt | enc)"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ matrix.runner }}
+          path: |
+            result.mtz
+            result_log.txt
+            result_report.txt
+          retention-days: 7
