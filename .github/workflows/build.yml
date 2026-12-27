@@ -63,7 +63,20 @@ jobs:
         shell: cmd
         run: |
           call ci-tools\env.cmd
-          cmake --build build
+          cmake --build build -- -k 0 > build.log 2>&1 || exit /b 1
+      # As an annotation, which can be read without a login
+      - name: Why the build failed
+        if: failure() && hashFiles('build.log') != ''
+        shell: pwsh
+        run: |
+          $log = @(Get-Content build.log)
+          $log | Select-Object -Last 300
+          $failed = ($log | Where-Object { $_ -match '^FAILED' } | Select-Object -First 15 | ForEach-Object { $_.Substring(0, [Math]::Min(200, $_.Length)) }) -join '%0A'
+          $error_text = ($log | Where-Object { $_ -match '(error|fatal error) ?[A-Z]*[0-9]*:|: error|out of (heap|memory)|not enough space|died|nvcc error' } | Select-Object -Unique -First 20 | ForEach-Object { $_.Substring(0, [Math]::Min(400, $_.Length)) }) -join '%0A'
+          $disk = Get-PSDrive -PSProvider FileSystem | ForEach-Object { "$($_.Name) free $([Math]::Round($_.Free / 1GB)) GB" }
+          Write-Output "::error title=failed::$failed"
+          Write-Output "::error title=errors::$error_text"
+          Write-Output "::error title=disk::$($disk -join ', ') | last lines: $(($log | Select-Object -Last 6) -join '%0A')"
       - name: Portable tests
         shell: cmd
         run: |
