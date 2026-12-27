@@ -1,100 +1,36 @@
-name: Build
+name: Probe
 
-# A trial of GitHub's own runners: the Linux programs in the published build image, those for Windows and macOS
-# with tools fetched for the run. CUDA builds on Linux and Windows only, slsDetectorPackage 8.
+# Which compilers of Visual Studio the runner has, and what nvcc says to each
 on:
   push:
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  windows:
-    name: windows-x86_64 cuda
+  probe:
     runs-on: windows-latest
-    timeout-minutes: 350
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - name: Machine
-        shell: pwsh
-        run: |
-          Get-Location
-          cmake --version
-          ninja --version
-          Get-CimInstance Win32_ComputerSystem | Format-List NumberOfLogicalProcessors, TotalPhysicalMemory
-          Get-PSDrive -PSProvider FileSystem
       - name: Fetch CUDA, Qt and NSIS
         shell: pwsh
-        run: |
-          cmake -DDEST=ci-tools -P docker/windows-tools.cmake
-      # The compiler of Visual Studio 2022, which 2026 has too: CUDA 13.3 fails with 14.52 of 2026
-      # -products *: without it vswhere does not report the Build Tools edition
-      - name: Environment of the build
+        run: cmake -DDEST=ci-tools -P docker/windows-tools.cmake
+      - name: Try the compilers
         shell: pwsh
         run: |
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          if (-not $vs) { throw 'Visual Studio with C++ not found' }
-          @(
-            "@call `"$vs\VC\Auxiliary\Build\vcvars64.bat`" -vcvars_ver=14.44"
-            "@set `"CUDA_PATH=$PWD\ci-tools\cuda`""
-            "@set `"PATH=$PWD\ci-tools\nsis;$PWD\ci-tools\qt\bin;%PATH%`""
-          ) | Set-Content -Encoding ascii ci-tools\env.cmd
-          Get-Content ci-tools\env.cmd
-      - name: Configure
-        shell: cmd
-        run: |
-          call ci-tools\env.cmd
-          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DJFJOCH_USE_CUDA=ON -DCMAKE_CXX_FLAGS="/arch:AVX" -DCMAKE_C_FLAGS="/arch:AVX" -DCMAKE_PREFIX_PATH="%CD:\=/%/ci-tools/qt" > configure.log 2>&1 || exit /b 1
-          findstr /R "^_jfjoch_nvcc:.*ci-tools.*nvcc" build\CMakeCache.txt
-      # As an annotation, which can be read without a login
-      - name: Why the configure failed
-        if: failure()
-        shell: pwsh
-        run: |
-          $log = @(Get-Content configure.log)
-          $log
-          $head = ($log | Select-Object -First 12) -join '%0A'
-          $error_text = ($log | Where-Object { $_ -match 'error|fatal' } | Select-Object -First 30) -join '%0A'
-          Write-Output "::error title=start::$head"
-          Write-Output "::error title=error::$error_text"
-      - name: Build
-        shell: cmd
-        run: |
-          call ci-tools\env.cmd
-          cmake --build build -- -k 0 > build.log 2>&1 || exit /b 1
-      # As an annotation, which can be read without a login
-      - name: Why the build failed
-        if: failure() && hashFiles('build.log') != ''
-        shell: pwsh
-        run: |
-          $log = @(Get-Content build.log)
-          $log | Select-Object -Last 300
-          $failed = ($log | Where-Object { $_ -match '^FAILED' } | Select-Object -First 15 | ForEach-Object { $_.Substring(0, [Math]::Min(200, $_.Length)) }) -join '%0A'
-          $error_text = ($log | Where-Object { $_ -match '(error|fatal error) ?[A-Z]*[0-9]*:|: error|out of (heap|memory)|not enough space|died|nvcc error' } | Select-Object -Unique -First 20 | ForEach-Object { $_.Substring(0, [Math]::Min(400, $_.Length)) }) -join '%0A'
-          $disk = Get-PSDrive -PSProvider FileSystem | ForEach-Object { "$($_.Name) free $([Math]::Round($_.Free / 1GB)) GB" }
-          Write-Output "::error title=failed::$failed"
-          Write-Output "::error title=errors::$error_text"
-          Write-Output "::error title=disk::$($disk -join ', ') | last lines: $(($log | Select-Object -Last 6) -join '%0A')"
-      - name: Portable tests
-        shell: cmd
-        run: |
-          call ci-tools\env.cmd
-          cmake --build build --target jfjoch_portable_test || exit /b 1
-          cd build\tests
-          jfjoch_portable_test.exe "[portable]"
-      - name: Package
-        shell: cmd
-        run: |
-          call ci-tools\env.cmd
-          cmake --build build --target package || exit /b 1
-          dir build\*.exe build\*.zip
-          powershell -Command "(Get-ChildItem build -Recurse -File | Measure-Object Length -Sum).Sum / 1GB"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: windows-x86_64-cuda
-          path: |
-            build/jfjoch-viewer-*.exe
-            build/rugnux-*.zip
-          retention-days: 3
+          $vs = & $vswhere -latest -products * -property installationPath
+          $tools = (Get-ChildItem "$vs\VC\Tools\MSVC").Name
+          Write-Output "::notice title=compilers::$($tools -join ', ')"
+          New-Item -ItemType Directory probe | Out-Null
+          Set-Content probe\t.cu "#include <vector>`n#include <algorithm>`n#include <cub/cub.cuh>`n__global__ void k(float *x) { x[0] = 1; }`nint main() { std::vector<int> v{2, 1}; std::sort(v.begin(), v.end()); return v[0] - 1; }"
+          foreach ($t in $tools) {
+            foreach ($flag in '', '-allow-unsupported-compiler') {
+              Set-Content -Encoding ascii probe\t.cmd "@call `"$vs\VC\Auxiliary\Build\vcvars64.bat`" -vcvars_ver=$t >nul`n@ci-tools\cuda\bin\nvcc.exe $flag -std=c++20 -arch=sm_75 -Xcompiler /Zc:preprocessor -o probe\t.exe probe\t.cu`n@if errorlevel 1 exit /b 1`n@probe\t.exe"
+              $out = @(cmd /c "probe\t.cmd 2>&1"); $code = $LASTEXITCODE
+              $text = ($out | Where-Object { $_ -match 'error|fatal|unsupported' } | Select-Object -Unique -First 8 | ForEach-Object { "$_".Substring(0, [Math]::Min(350, "$_".Length)) }) -join '%0A'
+              Write-Output "::notice title=$t $flag exit $code::exit $code $text"
+            }
+          }
+          exit 0
