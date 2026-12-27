@@ -100,6 +100,24 @@ std::vector<float> AnomalousDifferenceWeights(const std::vector<double> &inv_d2,
 
 namespace {
 
+// The warm-up last started (WarmUpModelValidation); invalid before the first.
+std::mutex warm_up_m;
+std::shared_future<void> warm_up;
+
+std::shared_future<void> LastWarmUp() {
+    std::lock_guard lock(warm_up_m);
+    return warm_up;
+}
+
+// The reindexing operator as it reads on Miller indices ("k,h,-l" rather than "y,x,-z").
+std::string hkl_triplet(const gemmi::Op &op) {
+    std::string t = op.triplet();
+    std::replace(t.begin(), t.end(), 'x', 'h');
+    std::replace(t.begin(), t.end(), 'y', 'k');
+    std::replace(t.begin(), t.end(), 'z', 'l');
+    return t;
+}
+
 using Table = gemmi::IT92<float>;
 
 // Stable key for a Miller index reduced into the ASU (indices are small, well within +/-512).
@@ -2389,15 +2407,6 @@ std::vector<size_t> OtherCardsTotalMemory(int device) {
     return out;
 }
 
-// The warm-up last started (WarmUpModelValidation); invalid before the first.
-static std::mutex warm_up_m;
-static std::shared_future<void> warm_up;
-
-static std::shared_future<void> LastWarmUp() {
-    std::lock_guard lock(warm_up_m);
-    return warm_up;
-}
-
 ModelValidationResult ValidateAgainstModel(const std::vector<MergedReflection> &merged,
                                            const UnitCell &cell,
                                            const RugnuxModel &model,
@@ -2510,15 +2519,6 @@ void WarmUpModelValidation(std::shared_ptr<const RugnuxModel> model, size_t nthr
     (void) nthreads;
     (void) logger;
 #endif
-}
-
-// The reindexing operator as it reads on Miller indices ("k,h,-l" rather than "y,x,-z").
-static std::string hkl_triplet(const gemmi::Op &op) {
-    std::string t = op.triplet();
-    std::replace(t.begin(), t.end(), 'x', 'h');
-    std::replace(t.begin(), t.end(), 'y', 'k');
-    std::replace(t.begin(), t.end(), 'z', 'l');
-    return t;
 }
 
 const gemmi::SpaceGroup *AdoptModelFrame(const ModelValidationResult &validation,
