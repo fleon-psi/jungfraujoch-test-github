@@ -100,24 +100,6 @@ std::vector<float> AnomalousDifferenceWeights(const std::vector<double> &inv_d2,
 
 namespace {
 
-// The warm-up last started (WarmUpModelValidation); invalid before the first.
-std::mutex warm_up_m;
-std::shared_future<void> warm_up;
-
-std::shared_future<void> LastWarmUp() {
-    std::lock_guard lock(warm_up_m);
-    return warm_up;
-}
-
-// The reindexing operator as it reads on Miller indices ("k,h,-l" rather than "y,x,-z").
-std::string hkl_triplet(const gemmi::Op &op) {
-    std::string t = op.triplet();
-    std::replace(t.begin(), t.end(), 'x', 'h');
-    std::replace(t.begin(), t.end(), 'y', 'k');
-    std::replace(t.begin(), t.end(), 'z', 'l');
-    return t;
-}
-
 using Table = gemmi::IT92<float>;
 
 // Stable key for a Miller index reduced into the ASU (indices are small, well within +/-512).
@@ -780,6 +762,476 @@ bool SameIntensities(const gemmi::SpaceGroup &a, const gemmi::SpaceGroup &b) {
                 if (ga.is_systematically_absent({{h, k, l}}) != gb.is_systematically_absent({{h, k, l}}))
                     return false;
     return true;
+}
+
+namespace {
+// Defined at the end of the file: MSVC 14.44 takes what follows it for a part of namespace std
+ModelValidationResult Validate(const std::vector<MergedReflection> &merged,
+                               const UnitCell &cell,
+                               const RugnuxModel &model,
+                               Logger &logger,
+                               const gemmi::SpaceGroup *data_space_group,
+                               bool probe_indexing_ambiguity,
+                               size_t nthreads,
+                               double wavelength_A,
+                               const std::vector<float> &report_shell_d_min,
+                               const ModelValidationSchedule &schedule,
+                               const gemmi::Op *twin_law,
+                               bool rigid_body_gpu,
+                               const gemmi::Structure *placed);
+}  // namespace
+
+size_t ModelGPUBudget(size_t card, size_t resident) {
+    const size_t usable = card / 5 * 4;
+    return usable > resident ? usable - resident : 0;
+}
+
+ModelValidationGPUPlan PlanModelValidationGPU(const ModelValidationGPUNeed &need) {
+    ModelValidationGPUPlan plan;
+    plan.budget = ModelGPUBudget(need.card, need.resident);
+    auto take = [&](size_t bytes, size_t limit) {
+        if (bytes == 0 || plan.bytes + bytes > limit)
+            return false;
+        plan.bytes += bytes;
+        return true;
+    };
+    plan.structure_factors = take(need.structure_factors, plan.budget);
+    plan.rigid_body_engines = need.rigid_body_engines > 0 && take(need.rigid_body, plan.budget) ? 1 : 0;
+    plan.null_structure_factors = take(need.null_structure_factors, plan.budget);
+    plan.scale_fit_engines = need.scale_fit_engines > 0 && take(need.scale_fit, plan.budget) ? 1 : 0;
+
+    // More engines only within half of the budget (see the declaration). The rigid body's past this card's first go
+    // one card after the other in turn, from the next card and this one last, so that the fits run on every card
+    // even where this one alone has room for them all.
+    const auto room = [&](size_t budget) { return std::min(budget / 2, budget > need.beside ? budget - need.beside : 0); };
+    plan.rigid_body_per_card.assign(1 + need.other_cards.size(), 0);
+    plan.rigid_body_per_card[0] = plan.rigid_body_engines;
+    std::vector<size_t> held(plan.rigid_body_per_card.size(), 0);
+    for (bool added = plan.rigid_body_engines > 0; added;) {
+        added = false;
+        for (size_t i = 1; i <= held.size() && plan.rigid_body_engines < need.rigid_body_engines; i++) {
+            const size_t k = i % held.size();   // this card last in each turn
+            const bool fits = k == 0 ? take(need.rigid_body, room(plan.budget))
+                                     : held[k] + need.rigid_body
+                                       <= room(ModelGPUBudget(need.other_cards[k - 1], need.resident));
+            if (!fits)
+                continue;
+            if (k > 0)
+                held[k] += need.rigid_body;
+            plan.rigid_body_per_card[k]++;
+            plan.rigid_body_engines++;
+            added = true;
+        }
+    }
+    while (plan.scale_fit_engines > 0 && plan.scale_fit_engines < need.scale_fit_engines
+           && take(need.scale_fit, room(plan.budget)))
+        plan.scale_fit_engines++;
+    held[0] = plan.bytes;
+    plan.most_on_a_card = *std::max_element(held.begin(), held.end());
+
+    const size_t cards = held.size();
+    size_t smallest_budget = plan.budget;
+    for (size_t total : need.other_cards)
+        smallest_budget = std::min(smallest_budget, ModelGPUBudget(total, need.resident));
+    const size_t whole = (plan.structure_factors ? need.structure_factors : 0)
+                         + (plan.null_structure_factors ? need.null_structure_factors : 0)
+                         + (plan.rigid_body_engines > 0 ? need.rigid_body * need.rigid_body_engines : 0)
+                         + (plan.scale_fit_engines > 0 ? need.scale_fit * need.scale_fit_engines : 0);
+    plan.may_run_beside = 2 * whole <= cards * plan.budget && 2 * plan.most_on_a_card <= smallest_budget;
+    return plan;
+}
+
+std::vector<size_t> OtherCardsTotalMemory(int device) {
+    std::vector<size_t> out;
+#ifdef JFJOCH_USE_CUDA
+    const int cards = get_gpu_count();
+    for (int k = 1; k < cards; k++)
+        out.push_back(get_gpu_total_memory((device + k) % cards));
+#else
+    (void) device;
+#endif
+    return out;
+}
+
+namespace {
+
+// The warm-up last started (WarmUpModelValidation); invalid before the first.
+std::mutex warm_up_m;
+std::shared_future<void> warm_up;
+
+std::shared_future<void> LastWarmUp() {
+    std::lock_guard lock(warm_up_m);
+    return warm_up;
+}
+
+} // namespace
+
+ModelValidationResult ValidateAgainstModel(const std::vector<MergedReflection> &merged,
+                                           const UnitCell &cell,
+                                           const RugnuxModel &model,
+                                           Logger &logger,
+                                           const gemmi::SpaceGroup *data_space_group,
+                                           bool probe_indexing_ambiguity,
+                                           size_t nthreads,
+                                           double wavelength_A,
+                                           const std::vector<float> &report_shell_d_min,
+                                           const ModelValidationSchedule &schedule,
+                                           const gemmi::Op *twin_law,
+                                           const gemmi::Structure *placed) {
+    WaitForModelWarmUp();
+#ifdef JFJOCH_USE_CUDA
+    // A CUDA failure ends the validation, not the run, and nothing is moved to the CPU part way through:
+    // the validation reports why it did not finish, and a validation that did not finish decides nothing,
+    // so the reflection files are those of a run without a model.
+    try {
+        return Validate(merged, cell, model, logger, data_space_group,
+                        probe_indexing_ambiguity, nthreads, wavelength_A, report_shell_d_min, schedule, twin_law,
+                        true, placed);
+    } catch (const RigidBodyGPUFailure &e) {
+        ModelValidationResult failed;
+        failed.model_name = model.name;
+        failed.failure_reason = fmt::format("the GPU failed during the validation ({})", e.what());
+        logger.Error("Model validation: {}", failed.failure_reason);
+        cuda_throw_if_context_lost();   // a lost device ends the run here, not at its next user
+        cuda_clear_error();
+        return failed;
+    }
+#else
+    return Validate(merged, cell, model, logger, data_space_group, probe_indexing_ambiguity,
+                    nthreads, wavelength_A, report_shell_d_min, schedule, twin_law, false, placed);
+#endif
+}
+
+void WaitForModelWarmUp() {
+    if (const auto w = LastWarmUp(); w.valid())
+        w.wait();
+}
+
+void WarmUpModelValidation(std::shared_ptr<const RugnuxModel> model, size_t nthreads, Logger logger) {
+#ifdef JFJOCH_USE_CUDA
+    if (!model || get_gpu_count() == 0)
+        return;
+    std::lock_guard lock(warm_up_m);
+    std::shared_future<void> previous = warm_up;
+    warm_up = std::async(std::launch::async, [model, nthreads, logger, previous]() mutable {
+        if (previous.valid())
+            previous.wait();
+        const auto start = std::chrono::steady_clock::now();
+        // Held for as long as it runs: work beside a run waits for it where the card is too small for both.
+        GPUWorkBeside beside;
+        // The refinement's kernels that a validation does not launch, on every card: lazily their modules would be
+        // loaded at their first launch, in the refinement, from the executable - 1-3 s in a live run where its
+        // pages had left the page cache and the disk was busy.
+        try {
+            for (int d = 0; d < get_gpu_count(); d++) {
+                const ScopedGpuPin pin(d);
+                RefinementGPUEngine::LoadModules();
+            }
+        } catch (const std::exception &e) {
+            cuda_clear_error();
+            logger.Warning("Refinement modules not loaded ahead: {}", e.what());
+        }
+        Logger quiet = Logger::Buffered();
+        if (const SearchModel search = PrepareSearchModel(*model); search.failure_reason.empty() && search.predicted) {
+            std::string failure;
+            try {
+                const MolecularReplacementWarmUp w = WarmUpMolecularReplacement(*model, nthreads);
+                failure = w.failure_reason;
+                if (w.placed) {
+                    ModelValidationSchedule placed_elsewhere;
+                    placed_elsewhere.fit_test = false;
+                    failure = Validate(w.merged, w.cell, *model, quiet, &w.space_group, false, nthreads, 0.0, {},
+                                       placed_elsewhere, nullptr, true, w.placed.get()).failure_reason;
+                }
+            } catch (const std::exception &e) {
+                cuda_clear_error();
+                failure = e.what();
+            }
+            logger.Info("Molecular replacement warm-up on the GPU: {:.2f} s{}",
+                        std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(),
+                        failure.empty() ? "" : " (did not finish: " + failure + ")");
+            return;
+        }
+        const double d_min = model->structure.resolution > 0.0 ? model->structure.resolution : 2.0;
+        std::vector<MergedReflection> fake = ModelReferenceIntensities(*model, std::nullopt, nullptr, d_min, quiet);
+        for (size_t i = 0; i < fake.size(); i++) {
+            fake[i].F = std::sqrt(fake[i].I);
+            fake[i].rfree_flag = i % 20 == 0;
+        }
+        const gemmi::UnitCell &c = model->structure.cell;
+        const UnitCell cell{static_cast<float>(c.a), static_cast<float>(c.b), static_cast<float>(c.c),
+                            static_cast<float>(c.alpha), static_cast<float>(c.beta), static_cast<float>(c.gamma)};
+        std::string failure;
+        try {
+            failure = Validate(fake, cell, *model, quiet, nullptr, true, nthreads, 0.0, {}, {}, nullptr, true,
+                               nullptr).failure_reason;
+        } catch (const std::exception &e) {
+            cuda_clear_error();
+            failure = e.what();
+        }
+        logger.Info("Model validation warm-up on the GPU: {:.2f} s{}",
+                    std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(),
+                    failure.empty() ? "" : " (did not finish: " + failure + ")");
+    }).share();
+#else
+    (void) model;
+    (void) nthreads;
+    (void) logger;
+#endif
+}
+
+namespace {
+
+// The reindexing operator as it reads on Miller indices ("k,h,-l" rather than "y,x,-z").
+std::string hkl_triplet(const gemmi::Op &op) {
+    std::string t = op.triplet();
+    std::replace(t.begin(), t.end(), 'x', 'h');
+    std::replace(t.begin(), t.end(), 'y', 'k');
+    std::replace(t.begin(), t.end(), 'z', 'l');
+    return t;
+}
+
+}  // namespace
+
+const gemmi::SpaceGroup *AdoptModelFrame(const ModelValidationResult &validation,
+                                         std::vector<MergedReflection> &merged,
+                                         const gemmi::SpaceGroup &data_space_group,
+                                         bool merge_friedel,
+                                         Logger &logger) {
+    const gemmi::SpaceGroup *space_group = &data_space_group;
+    // A model that could not be read, or that did not fit, decides nothing: the reflections are
+    // written exactly as a run with no model at all would have written them. Both flags are already
+    // folded into the fields below, and the guard states the rule where the frame is actually adopted.
+    if (!validation.ok || !validation.model_fits)
+        return space_group;
+
+    // Adopting the model's enantiomorph is a change of the space-group LABEL and nothing else. The
+    // two groups have the same rotation operations, so the same reflections, indexed the way they
+    // already are, are as good a description of one group as of the other; what the file gains is a
+    // group that agrees with the model it will be refined against. Reindexing here would swap the
+    // Bijvoet mates and so change the data - see the note in ValidateAgainstModel.
+    if (validation.adopted_model_enantiomorph && validation.model_space_group_number > 0) {
+        space_group = gemmi::find_spacegroup_by_number(validation.model_space_group_number);
+        logger.Info("Model validation: the written reflections take the model's group, {} ({}), "
+                    "as a label - no reflection moved",
+                    space_group ? space_group->short_name() : "?", validation.model_space_group_number);
+    }
+
+    // The alternative indexing, by contrast, is metric- and group-preserving: only the labels move.
+    if (!(validation.indexing_op == gemmi::Op::identity())) {
+        merged = ReindexMergedIntoAsu(merged, validation.indexing_op, *space_group, merge_friedel);
+        logger.Info("Model validation: the written reflections take the model's indexing, reindexed by {}",
+                    hkl_triplet(validation.indexing_op));
+    }
+    return space_group;
+}
+
+ModelValidationResult ReadModelAnomalousMap(const std::vector<MergedReflection> &merged,
+                                            const gemmi::Structure &placed, const gemmi::SpaceGroup &data_space_group,
+                                            double k_sol, double b_sol, Logger &logger, size_t nthreads,
+                                            size_t gpu_resident_bytes) {
+    ModelValidationResult result;
+    gemmi::Structure st = placed;
+    st.setup_cell_images();
+    const gemmi::SpaceGroup *sg = st.find_spacegroup();
+    double d_min = 0.0;
+    for (const MergedReflection &r : merged)
+        if (r.d > 0 && (d_min == 0.0 || r.d < d_min))
+            d_min = r.d;
+    if (sg == nullptr || d_min <= 0.0) {
+        result.failure_reason = "no space group or no resolution";
+        return result;
+    }
+
+    // F_calc and F_mask to the data's resolution, as the validation computes them (compute_model_factors).
+    gemmi::AsuData<std::complex<float>> fcalc, fmask;
+    ModelStructureFactorsGPU *gpu = nullptr;
+#ifdef JFJOCH_USE_CUDA
+    std::unique_ptr<ModelStructureFactorsGPU> engine;
+    // After molecular replacement, whose engines are gone: alone on the card beside what is resident.
+    if (get_gpu_count() > 0) {
+        cuda_trim_allocation_pool();
+        engine = StructureFactorsEngine(RigidBodyGPUEngine::CurrentDevice(), st.models[0], st.cell, *sg, d_min, logger);
+    }
+    if (engine && engine->DeviceBytes() > ModelGPUBudget(engine->DeviceTotalMemory(), gpu_resident_bytes)) {
+        logger.Info("Model validation: structure factors to {:.2f} A on the CPU - {} of GPU memory, over the "
+                    "budget of 80% of the card's {}{}", d_min, GBytes(engine->DeviceBytes()),
+                    GBytes(engine->DeviceTotalMemory()),
+                    gpu_resident_bytes > 0 ? fmt::format(" less {} held by the merge", GBytes(gpu_resident_bytes)) : "");
+        engine.reset();
+    }
+    if (engine)
+        Reserve(*engine);
+    gpu = engine.get();
+    if (gpu != nullptr) {
+        try {
+            gpu->Compute(st.models[0], fcalc, fmask);
+        } catch (const JFJochException &e) {
+            throw RigidBodyGPUFailure(e.what());
+        }
+    }
+#else
+    (void) logger;
+    (void) gpu_resident_bytes;
+#endif
+    if (gpu == nullptr) {
+        gemmi::DensityCalculator<Table, float> dc;
+        dc.d_min = d_min;
+        dc.rate = 1.5;
+        dc.set_grid_cell_and_spacegroup(st);
+        dc.set_refmac_compatible_blur(st.models[0]);
+        gemmi::Grid<float> mask_grid =
+            SolventMaskGrid(dc.grid.unit_cell, *dc.grid.spacegroup, d_min, dc.requested_grid_spacing());
+        mask_grid.data.resize(mask_grid.point_count());
+        gemmi::Grid<float> sized;
+        sized.unit_cell = dc.grid.unit_cell;
+        sized.spacegroup = dc.grid.spacegroup;
+        sized.set_size_from_spacing(dc.requested_grid_spacing(), gemmi::GridSizeRounding::Up);
+        const bool same = sized.nu == mask_grid.nu && sized.nv == mask_grid.nv && sized.nw == mask_grid.nw;
+        const std::vector<size_t> mask_leaders = OrbitLeaders(mask_grid, nthreads);
+        PutMaskOnGrid(mask_grid, st.models[0], mask_leaders, nthreads);
+        fmask = MapToFPhi(mask_grid).prepare_asu_data(d_min, 0);
+        PutModelDensityOnGrid(dc, st.models[0], same ? mask_leaders : OrbitLeaders(sized, nthreads), nthreads);
+        fcalc = MapToFPhi(dc.grid).prepare_asu_data(dc.d_min, dc.blur, false, false, false);
+    }
+
+    // With the bulk solvent the placement was scored with: the overall scale and the anisotropic B are
+    // real and positive and leave the phases where they are, so the solvent is all of fit_model's scaling
+    // that the map's phases see.
+    gemmi::AsuData<std::complex<float>> fmodel = fcalc;
+    gemmi::Scaling<float> scaling(st.cell, sg);
+    scaling.use_solvent = true;
+    scaling.k_sol = k_sol;
+    scaling.b_sol = b_sol;
+    scaling.scale_data(fmodel, &fmask);
+
+    gemmi::AsuData<std::complex<float>> mapanom =
+            anomalous_coefficients(merged, &data_space_group, gemmi::Op::identity(), fmodel);
+    result.anomalous_pairs = static_cast<int>(mapanom.v.size());
+    if (!mapanom.v.empty()) {
+        const gemmi::Grid<float> grid = map_from_coefficients(mapanom, gpu);
+        // The RMS write_ccp4 reads the map in.
+        read_anomalous_map(grid, map_rms(grid), st, result);
+    }
+    result.ok = true;
+    return result;
+}
+
+void KeepModelVerdict(ModelValidationResult &remade, const ModelValidationResult &decided) {
+    remade.fit_tested = decided.fit_tested;
+    remade.model_fits = decided.model_fits;
+    remade.null_r_work_mean = decided.null_r_work_mean;
+    remade.null_r_work_sd = decided.null_r_work_sd;
+    remade.r_work_sigma = decided.r_work_sigma;
+    remade.null_replicates = decided.null_replicates;
+    remade.indexing_op = decided.indexing_op;
+    remade.indexing_probed = decided.indexing_probed;
+    remade.indexing_decided = decided.indexing_decided;
+    remade.indexing_margin = decided.indexing_margin;
+    remade.indexing_margin_null_mean = decided.indexing_margin_null_mean;
+    remade.indexing_margin_null_sd = decided.indexing_margin_null_sd;
+    remade.indexing_margin_sigma = decided.indexing_margin_sigma;
+    remade.model_enantiomorph_candidate = decided.model_enantiomorph_candidate;
+    remade.adopted_model_enantiomorph = decided.adopted_model_enantiomorph;
+    remade.model_space_group_number = decided.model_space_group_number;
+}
+
+std::vector<MergedReflection> ModelReferenceIntensities(const RugnuxModel &model,
+                                                        const std::optional<UnitCell> &cell,
+                                                        const gemmi::SpaceGroup *space_group,
+                                                        double d_min,
+                                                        Logger &logger) {
+    std::vector<MergedReflection> out;
+    if (!(d_min > 0.0)) {
+        logger.Warning("Model reference: no resolution limit to compute the model intensities to");
+        return out;
+    }
+
+    gemmi::Structure st = model.structure;
+    try {
+        ExpandStrictNcs(st);
+    } catch (const std::exception &e) {
+        logger.Error("Model reference: cannot read model {}: {}", model.name, e.what());
+        return out;
+    }
+    if (st.models.empty() || !st.cell.is_crystal()) {
+        logger.Error("Model reference: model {} has no atoms or no unit cell", model.name);
+        return out;
+    }
+
+    // Put the model in the cell and group the run works in, where it knows them, so the reference is
+    // indexed the way the data are. The correlation that consumes this matches on hkl, so a small cell
+    // difference costs nothing; the space group is what has to agree.
+    if (cell.has_value()) {
+        const gemmi::UnitCell target = *cell;
+        if (target.is_crystal()) {
+            const gemmi::UnitCell old = st.cell;
+            for (gemmi::Model &m : st.models)
+                for (gemmi::Chain &ch : m.chains)
+                    for (gemmi::Residue &r : ch.residues)
+                        for (gemmi::Atom &a : r.atoms)
+                            a.pos = target.orthogonalize(old.fractionalize(a.pos));
+            st.cell = target;
+        }
+    }
+    if (space_group != nullptr)
+        st.spacegroup_hm = space_group->xhm();
+    const gemmi::SpaceGroup *sg = st.find_spacegroup();
+    if (!sg) {
+        logger.Error("Model reference: model {} has no usable space group", model.name);
+        return out;
+    }
+    st.setup_cell_images();
+
+    gemmi::DensityCalculator<Table, float> dc;
+    dc.d_min = d_min;
+    dc.rate = 1.5;
+    dc.set_grid_cell_and_spacegroup(st);
+    dc.set_refmac_compatible_blur(st.models[0]);
+    dc.put_model_density_on_grid(st.models[0]);
+    gemmi::AsuData<std::complex<float>> fcalc =
+        MapToFPhi(dc.grid).prepare_asu_data(dc.d_min, dc.blur, false, false, false);
+
+    // Flat bulk solvent at the standard constants. Nothing here is fitted - there are no observations
+    // yet - but without it the few lowest-resolution reflections are the largest and the most wrong,
+    // and a correlation on raw intensities would be led by them.
+    constexpr double K_SOL = 0.35;
+    constexpr double B_SOL = 46.0;
+    // On the density's grid, unlike the scored masks (SolventMaskGrid): a reference at fixed solvent constants,
+    // which the tests' amplitudes are made from as well.
+    gemmi::SolventMasker masker(gemmi::AtomicRadiiSet::Refmac);
+    gemmi::Grid<float> mask_grid;
+    mask_grid.unit_cell = dc.grid.unit_cell;
+    mask_grid.spacegroup = dc.grid.spacegroup;
+    mask_grid.set_size_from_spacing(dc.requested_grid_spacing(), gemmi::GridSizeRounding::Up);
+    masker.put_mask_on_grid(mask_grid, st.models[0]);
+    gemmi::AsuData<std::complex<float>> fmask =
+        MapToFPhi(mask_grid).prepare_asu_data(dc.d_min, 0);
+
+    std::unordered_map<long, std::complex<float>> mask_by_hkl;
+    mask_by_hkl.reserve(fmask.v.size());
+    for (const auto &hv : fmask.v)
+        mask_by_hkl[hkl_key(hv.hkl)] = hv.value;
+
+    const gemmi::UnitCell &ucell = st.cell;
+    out.reserve(fcalc.v.size());
+    for (const auto &hv : fcalc.v) {
+        const double d = ucell.calculate_d(hv.hkl);
+        if (!(d > 0.0))
+            continue;
+        std::complex<float> f = hv.value;
+        const auto it = mask_by_hkl.find(hkl_key(hv.hkl));
+        if (it != mask_by_hkl.end())
+            f += static_cast<float>(K_SOL * std::exp(-B_SOL / (4.0 * d * d))) * it->second;
+        const double F = std::abs(f);
+        out.push_back(MergedReflection{.h = hv.hkl[0], .k = hv.hkl[1], .l = hv.hkl[2],
+                                       .I = static_cast<float>(F * F),
+                                       .d = static_cast<float>(d)});
+    }
+
+    logger.Info("Model reference: {} intensities computed from {} to {:.2f} A, space group {}",
+                out.size(), model.name, d_min, sg->short_name());
+    return out;
 }
 
 namespace {
@@ -2334,430 +2786,3 @@ ModelValidationResult Validate(const std::vector<MergedReflection> &merged,
 }
 
 }  // namespace
-
-size_t ModelGPUBudget(size_t card, size_t resident) {
-    const size_t usable = card / 5 * 4;
-    return usable > resident ? usable - resident : 0;
-}
-
-ModelValidationGPUPlan PlanModelValidationGPU(const ModelValidationGPUNeed &need) {
-    ModelValidationGPUPlan plan;
-    plan.budget = ModelGPUBudget(need.card, need.resident);
-    auto take = [&](size_t bytes, size_t limit) {
-        if (bytes == 0 || plan.bytes + bytes > limit)
-            return false;
-        plan.bytes += bytes;
-        return true;
-    };
-    plan.structure_factors = take(need.structure_factors, plan.budget);
-    plan.rigid_body_engines = need.rigid_body_engines > 0 && take(need.rigid_body, plan.budget) ? 1 : 0;
-    plan.null_structure_factors = take(need.null_structure_factors, plan.budget);
-    plan.scale_fit_engines = need.scale_fit_engines > 0 && take(need.scale_fit, plan.budget) ? 1 : 0;
-
-    // More engines only within half of the budget (see the declaration). The rigid body's past this card's first go
-    // one card after the other in turn, from the next card and this one last, so that the fits run on every card
-    // even where this one alone has room for them all.
-    const auto room = [&](size_t budget) { return std::min(budget / 2, budget > need.beside ? budget - need.beside : 0); };
-    plan.rigid_body_per_card.assign(1 + need.other_cards.size(), 0);
-    plan.rigid_body_per_card[0] = plan.rigid_body_engines;
-    std::vector<size_t> held(plan.rigid_body_per_card.size(), 0);
-    for (bool added = plan.rigid_body_engines > 0; added;) {
-        added = false;
-        for (size_t i = 1; i <= held.size() && plan.rigid_body_engines < need.rigid_body_engines; i++) {
-            const size_t k = i % held.size();   // this card last in each turn
-            const bool fits = k == 0 ? take(need.rigid_body, room(plan.budget))
-                                     : held[k] + need.rigid_body
-                                       <= room(ModelGPUBudget(need.other_cards[k - 1], need.resident));
-            if (!fits)
-                continue;
-            if (k > 0)
-                held[k] += need.rigid_body;
-            plan.rigid_body_per_card[k]++;
-            plan.rigid_body_engines++;
-            added = true;
-        }
-    }
-    while (plan.scale_fit_engines > 0 && plan.scale_fit_engines < need.scale_fit_engines
-           && take(need.scale_fit, room(plan.budget)))
-        plan.scale_fit_engines++;
-    held[0] = plan.bytes;
-    plan.most_on_a_card = *std::max_element(held.begin(), held.end());
-
-    const size_t cards = held.size();
-    size_t smallest_budget = plan.budget;
-    for (size_t total : need.other_cards)
-        smallest_budget = std::min(smallest_budget, ModelGPUBudget(total, need.resident));
-    const size_t whole = (plan.structure_factors ? need.structure_factors : 0)
-                         + (plan.null_structure_factors ? need.null_structure_factors : 0)
-                         + (plan.rigid_body_engines > 0 ? need.rigid_body * need.rigid_body_engines : 0)
-                         + (plan.scale_fit_engines > 0 ? need.scale_fit * need.scale_fit_engines : 0);
-    plan.may_run_beside = 2 * whole <= cards * plan.budget && 2 * plan.most_on_a_card <= smallest_budget;
-    return plan;
-}
-
-std::vector<size_t> OtherCardsTotalMemory(int device) {
-    std::vector<size_t> out;
-#ifdef JFJOCH_USE_CUDA
-    const int cards = get_gpu_count();
-    for (int k = 1; k < cards; k++)
-        out.push_back(get_gpu_total_memory((device + k) % cards));
-#else
-    (void) device;
-#endif
-    return out;
-}
-
-ModelValidationResult ValidateAgainstModel(const std::vector<MergedReflection> &merged,
-                                           const UnitCell &cell,
-                                           const RugnuxModel &model,
-                                           Logger &logger,
-                                           const gemmi::SpaceGroup *data_space_group,
-                                           bool probe_indexing_ambiguity,
-                                           size_t nthreads,
-                                           double wavelength_A,
-                                           const std::vector<float> &report_shell_d_min,
-                                           const ModelValidationSchedule &schedule,
-                                           const gemmi::Op *twin_law,
-                                           const gemmi::Structure *placed) {
-    WaitForModelWarmUp();
-#ifdef JFJOCH_USE_CUDA
-    // A CUDA failure ends the validation, not the run, and nothing is moved to the CPU part way through:
-    // the validation reports why it did not finish, and a validation that did not finish decides nothing,
-    // so the reflection files are those of a run without a model.
-    try {
-        return Validate(merged, cell, model, logger, data_space_group,
-                        probe_indexing_ambiguity, nthreads, wavelength_A, report_shell_d_min, schedule, twin_law,
-                        true, placed);
-    } catch (const RigidBodyGPUFailure &e) {
-        ModelValidationResult failed;
-        failed.model_name = model.name;
-        failed.failure_reason = fmt::format("the GPU failed during the validation ({})", e.what());
-        logger.Error("Model validation: {}", failed.failure_reason);
-        cuda_throw_if_context_lost();   // a lost device ends the run here, not at its next user
-        cuda_clear_error();
-        return failed;
-    }
-#else
-    return Validate(merged, cell, model, logger, data_space_group, probe_indexing_ambiguity,
-                    nthreads, wavelength_A, report_shell_d_min, schedule, twin_law, false, placed);
-#endif
-}
-
-void WaitForModelWarmUp() {
-    if (const auto w = LastWarmUp(); w.valid())
-        w.wait();
-}
-
-void WarmUpModelValidation(std::shared_ptr<const RugnuxModel> model, size_t nthreads, Logger logger) {
-#ifdef JFJOCH_USE_CUDA
-    if (!model || get_gpu_count() == 0)
-        return;
-    std::lock_guard lock(warm_up_m);
-    std::shared_future<void> previous = warm_up;
-    warm_up = std::async(std::launch::async, [model, nthreads, logger, previous]() mutable {
-        if (previous.valid())
-            previous.wait();
-        const auto start = std::chrono::steady_clock::now();
-        // Held for as long as it runs: work beside a run waits for it where the card is too small for both.
-        GPUWorkBeside beside;
-        // The refinement's kernels that a validation does not launch, on every card: lazily their modules would be
-        // loaded at their first launch, in the refinement, from the executable - 1-3 s in a live run where its
-        // pages had left the page cache and the disk was busy.
-        try {
-            for (int d = 0; d < get_gpu_count(); d++) {
-                const ScopedGpuPin pin(d);
-                RefinementGPUEngine::LoadModules();
-            }
-        } catch (const std::exception &e) {
-            cuda_clear_error();
-            logger.Warning("Refinement modules not loaded ahead: {}", e.what());
-        }
-        Logger quiet = Logger::Buffered();
-        if (const SearchModel search = PrepareSearchModel(*model); search.failure_reason.empty() && search.predicted) {
-            std::string failure;
-            try {
-                const MolecularReplacementWarmUp w = WarmUpMolecularReplacement(*model, nthreads);
-                failure = w.failure_reason;
-                if (w.placed) {
-                    ModelValidationSchedule placed_elsewhere;
-                    placed_elsewhere.fit_test = false;
-                    failure = Validate(w.merged, w.cell, *model, quiet, &w.space_group, false, nthreads, 0.0, {},
-                                       placed_elsewhere, nullptr, true, w.placed.get()).failure_reason;
-                }
-            } catch (const std::exception &e) {
-                cuda_clear_error();
-                failure = e.what();
-            }
-            logger.Info("Molecular replacement warm-up on the GPU: {:.2f} s{}",
-                        std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(),
-                        failure.empty() ? "" : " (did not finish: " + failure + ")");
-            return;
-        }
-        const double d_min = model->structure.resolution > 0.0 ? model->structure.resolution : 2.0;
-        std::vector<MergedReflection> fake = ModelReferenceIntensities(*model, std::nullopt, nullptr, d_min, quiet);
-        for (size_t i = 0; i < fake.size(); i++) {
-            fake[i].F = std::sqrt(fake[i].I);
-            fake[i].rfree_flag = i % 20 == 0;
-        }
-        const gemmi::UnitCell &c = model->structure.cell;
-        const UnitCell cell{static_cast<float>(c.a), static_cast<float>(c.b), static_cast<float>(c.c),
-                            static_cast<float>(c.alpha), static_cast<float>(c.beta), static_cast<float>(c.gamma)};
-        std::string failure;
-        try {
-            failure = Validate(fake, cell, *model, quiet, nullptr, true, nthreads, 0.0, {}, {}, nullptr, true,
-                               nullptr).failure_reason;
-        } catch (const std::exception &e) {
-            cuda_clear_error();
-            failure = e.what();
-        }
-        logger.Info("Model validation warm-up on the GPU: {:.2f} s{}",
-                    std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(),
-                    failure.empty() ? "" : " (did not finish: " + failure + ")");
-    }).share();
-#else
-    (void) model;
-    (void) nthreads;
-    (void) logger;
-#endif
-}
-
-const gemmi::SpaceGroup *AdoptModelFrame(const ModelValidationResult &validation,
-                                         std::vector<MergedReflection> &merged,
-                                         const gemmi::SpaceGroup &data_space_group,
-                                         bool merge_friedel,
-                                         Logger &logger) {
-    const gemmi::SpaceGroup *space_group = &data_space_group;
-    // A model that could not be read, or that did not fit, decides nothing: the reflections are
-    // written exactly as a run with no model at all would have written them. Both flags are already
-    // folded into the fields below, and the guard states the rule where the frame is actually adopted.
-    if (!validation.ok || !validation.model_fits)
-        return space_group;
-
-    // Adopting the model's enantiomorph is a change of the space-group LABEL and nothing else. The
-    // two groups have the same rotation operations, so the same reflections, indexed the way they
-    // already are, are as good a description of one group as of the other; what the file gains is a
-    // group that agrees with the model it will be refined against. Reindexing here would swap the
-    // Bijvoet mates and so change the data - see the note in ValidateAgainstModel.
-    if (validation.adopted_model_enantiomorph && validation.model_space_group_number > 0) {
-        space_group = gemmi::find_spacegroup_by_number(validation.model_space_group_number);
-        logger.Info("Model validation: the written reflections take the model's group, {} ({}), "
-                    "as a label - no reflection moved",
-                    space_group ? space_group->short_name() : "?", validation.model_space_group_number);
-    }
-
-    // The alternative indexing, by contrast, is metric- and group-preserving: only the labels move.
-    if (!(validation.indexing_op == gemmi::Op::identity())) {
-        merged = ReindexMergedIntoAsu(merged, validation.indexing_op, *space_group, merge_friedel);
-        logger.Info("Model validation: the written reflections take the model's indexing, reindexed by {}",
-                    hkl_triplet(validation.indexing_op));
-    }
-    return space_group;
-}
-
-ModelValidationResult ReadModelAnomalousMap(const std::vector<MergedReflection> &merged,
-                                            const gemmi::Structure &placed, const gemmi::SpaceGroup &data_space_group,
-                                            double k_sol, double b_sol, Logger &logger, size_t nthreads,
-                                            size_t gpu_resident_bytes) {
-    ModelValidationResult result;
-    gemmi::Structure st = placed;
-    st.setup_cell_images();
-    const gemmi::SpaceGroup *sg = st.find_spacegroup();
-    double d_min = 0.0;
-    for (const MergedReflection &r : merged)
-        if (r.d > 0 && (d_min == 0.0 || r.d < d_min))
-            d_min = r.d;
-    if (sg == nullptr || d_min <= 0.0) {
-        result.failure_reason = "no space group or no resolution";
-        return result;
-    }
-
-    // F_calc and F_mask to the data's resolution, as the validation computes them (compute_model_factors).
-    gemmi::AsuData<std::complex<float>> fcalc, fmask;
-    ModelStructureFactorsGPU *gpu = nullptr;
-#ifdef JFJOCH_USE_CUDA
-    std::unique_ptr<ModelStructureFactorsGPU> engine;
-    // After molecular replacement, whose engines are gone: alone on the card beside what is resident.
-    if (get_gpu_count() > 0) {
-        cuda_trim_allocation_pool();
-        engine = StructureFactorsEngine(RigidBodyGPUEngine::CurrentDevice(), st.models[0], st.cell, *sg, d_min, logger);
-    }
-    if (engine && engine->DeviceBytes() > ModelGPUBudget(engine->DeviceTotalMemory(), gpu_resident_bytes)) {
-        logger.Info("Model validation: structure factors to {:.2f} A on the CPU - {} of GPU memory, over the "
-                    "budget of 80% of the card's {}{}", d_min, GBytes(engine->DeviceBytes()),
-                    GBytes(engine->DeviceTotalMemory()),
-                    gpu_resident_bytes > 0 ? fmt::format(" less {} held by the merge", GBytes(gpu_resident_bytes)) : "");
-        engine.reset();
-    }
-    if (engine)
-        Reserve(*engine);
-    gpu = engine.get();
-    if (gpu != nullptr) {
-        try {
-            gpu->Compute(st.models[0], fcalc, fmask);
-        } catch (const JFJochException &e) {
-            throw RigidBodyGPUFailure(e.what());
-        }
-    }
-#else
-    (void) logger;
-    (void) gpu_resident_bytes;
-#endif
-    if (gpu == nullptr) {
-        gemmi::DensityCalculator<Table, float> dc;
-        dc.d_min = d_min;
-        dc.rate = 1.5;
-        dc.set_grid_cell_and_spacegroup(st);
-        dc.set_refmac_compatible_blur(st.models[0]);
-        gemmi::Grid<float> mask_grid =
-            SolventMaskGrid(dc.grid.unit_cell, *dc.grid.spacegroup, d_min, dc.requested_grid_spacing());
-        mask_grid.data.resize(mask_grid.point_count());
-        gemmi::Grid<float> sized;
-        sized.unit_cell = dc.grid.unit_cell;
-        sized.spacegroup = dc.grid.spacegroup;
-        sized.set_size_from_spacing(dc.requested_grid_spacing(), gemmi::GridSizeRounding::Up);
-        const bool same = sized.nu == mask_grid.nu && sized.nv == mask_grid.nv && sized.nw == mask_grid.nw;
-        const std::vector<size_t> mask_leaders = OrbitLeaders(mask_grid, nthreads);
-        PutMaskOnGrid(mask_grid, st.models[0], mask_leaders, nthreads);
-        fmask = MapToFPhi(mask_grid).prepare_asu_data(d_min, 0);
-        PutModelDensityOnGrid(dc, st.models[0], same ? mask_leaders : OrbitLeaders(sized, nthreads), nthreads);
-        fcalc = MapToFPhi(dc.grid).prepare_asu_data(dc.d_min, dc.blur, false, false, false);
-    }
-
-    // With the bulk solvent the placement was scored with: the overall scale and the anisotropic B are
-    // real and positive and leave the phases where they are, so the solvent is all of fit_model's scaling
-    // that the map's phases see.
-    gemmi::AsuData<std::complex<float>> fmodel = fcalc;
-    gemmi::Scaling<float> scaling(st.cell, sg);
-    scaling.use_solvent = true;
-    scaling.k_sol = k_sol;
-    scaling.b_sol = b_sol;
-    scaling.scale_data(fmodel, &fmask);
-
-    gemmi::AsuData<std::complex<float>> mapanom =
-            anomalous_coefficients(merged, &data_space_group, gemmi::Op::identity(), fmodel);
-    result.anomalous_pairs = static_cast<int>(mapanom.v.size());
-    if (!mapanom.v.empty()) {
-        const gemmi::Grid<float> grid = map_from_coefficients(mapanom, gpu);
-        // The RMS write_ccp4 reads the map in.
-        read_anomalous_map(grid, map_rms(grid), st, result);
-    }
-    result.ok = true;
-    return result;
-}
-
-void KeepModelVerdict(ModelValidationResult &remade, const ModelValidationResult &decided) {
-    remade.fit_tested = decided.fit_tested;
-    remade.model_fits = decided.model_fits;
-    remade.null_r_work_mean = decided.null_r_work_mean;
-    remade.null_r_work_sd = decided.null_r_work_sd;
-    remade.r_work_sigma = decided.r_work_sigma;
-    remade.null_replicates = decided.null_replicates;
-    remade.indexing_op = decided.indexing_op;
-    remade.indexing_probed = decided.indexing_probed;
-    remade.indexing_decided = decided.indexing_decided;
-    remade.indexing_margin = decided.indexing_margin;
-    remade.indexing_margin_null_mean = decided.indexing_margin_null_mean;
-    remade.indexing_margin_null_sd = decided.indexing_margin_null_sd;
-    remade.indexing_margin_sigma = decided.indexing_margin_sigma;
-    remade.model_enantiomorph_candidate = decided.model_enantiomorph_candidate;
-    remade.adopted_model_enantiomorph = decided.adopted_model_enantiomorph;
-    remade.model_space_group_number = decided.model_space_group_number;
-}
-
-std::vector<MergedReflection> ModelReferenceIntensities(const RugnuxModel &model,
-                                                        const std::optional<UnitCell> &cell,
-                                                        const gemmi::SpaceGroup *space_group,
-                                                        double d_min,
-                                                        Logger &logger) {
-    std::vector<MergedReflection> out;
-    if (!(d_min > 0.0)) {
-        logger.Warning("Model reference: no resolution limit to compute the model intensities to");
-        return out;
-    }
-
-    gemmi::Structure st = model.structure;
-    try {
-        ExpandStrictNcs(st);
-    } catch (const std::exception &e) {
-        logger.Error("Model reference: cannot read model {}: {}", model.name, e.what());
-        return out;
-    }
-    if (st.models.empty() || !st.cell.is_crystal()) {
-        logger.Error("Model reference: model {} has no atoms or no unit cell", model.name);
-        return out;
-    }
-
-    // Put the model in the cell and group the run works in, where it knows them, so the reference is
-    // indexed the way the data are. The correlation that consumes this matches on hkl, so a small cell
-    // difference costs nothing; the space group is what has to agree.
-    if (cell.has_value()) {
-        const gemmi::UnitCell target = *cell;
-        if (target.is_crystal()) {
-            const gemmi::UnitCell old = st.cell;
-            for (gemmi::Model &m : st.models)
-                for (gemmi::Chain &ch : m.chains)
-                    for (gemmi::Residue &r : ch.residues)
-                        for (gemmi::Atom &a : r.atoms)
-                            a.pos = target.orthogonalize(old.fractionalize(a.pos));
-            st.cell = target;
-        }
-    }
-    if (space_group != nullptr)
-        st.spacegroup_hm = space_group->xhm();
-    const gemmi::SpaceGroup *sg = st.find_spacegroup();
-    if (!sg) {
-        logger.Error("Model reference: model {} has no usable space group", model.name);
-        return out;
-    }
-    st.setup_cell_images();
-
-    gemmi::DensityCalculator<Table, float> dc;
-    dc.d_min = d_min;
-    dc.rate = 1.5;
-    dc.set_grid_cell_and_spacegroup(st);
-    dc.set_refmac_compatible_blur(st.models[0]);
-    dc.put_model_density_on_grid(st.models[0]);
-    gemmi::AsuData<std::complex<float>> fcalc =
-        MapToFPhi(dc.grid).prepare_asu_data(dc.d_min, dc.blur, false, false, false);
-
-    // Flat bulk solvent at the standard constants. Nothing here is fitted - there are no observations
-    // yet - but without it the few lowest-resolution reflections are the largest and the most wrong,
-    // and a correlation on raw intensities would be led by them.
-    constexpr double K_SOL = 0.35;
-    constexpr double B_SOL = 46.0;
-    // On the density's grid, unlike the scored masks (SolventMaskGrid): a reference at fixed solvent constants,
-    // which the tests' amplitudes are made from as well.
-    gemmi::SolventMasker masker(gemmi::AtomicRadiiSet::Refmac);
-    gemmi::Grid<float> mask_grid;
-    mask_grid.unit_cell = dc.grid.unit_cell;
-    mask_grid.spacegroup = dc.grid.spacegroup;
-    mask_grid.set_size_from_spacing(dc.requested_grid_spacing(), gemmi::GridSizeRounding::Up);
-    masker.put_mask_on_grid(mask_grid, st.models[0]);
-    gemmi::AsuData<std::complex<float>> fmask =
-        MapToFPhi(mask_grid).prepare_asu_data(dc.d_min, 0);
-
-    std::unordered_map<long, std::complex<float>> mask_by_hkl;
-    mask_by_hkl.reserve(fmask.v.size());
-    for (const auto &hv : fmask.v)
-        mask_by_hkl[hkl_key(hv.hkl)] = hv.value;
-
-    const gemmi::UnitCell &ucell = st.cell;
-    out.reserve(fcalc.v.size());
-    for (const auto &hv : fcalc.v) {
-        const double d = ucell.calculate_d(hv.hkl);
-        if (!(d > 0.0))
-            continue;
-        std::complex<float> f = hv.value;
-        const auto it = mask_by_hkl.find(hkl_key(hv.hkl));
-        if (it != mask_by_hkl.end())
-            f += static_cast<float>(K_SOL * std::exp(-B_SOL / (4.0 * d * d))) * it->second;
-        const double F = std::abs(f);
-        out.push_back(MergedReflection{.h = hv.hkl[0], .k = hv.hkl[1], .l = hv.hkl[2],
-                                       .I = static_cast<float>(F * F),
-                                       .d = static_cast<float>(d)});
-    }
-
-    logger.Info("Model reference: {} intensities computed from {} to {:.2f} A, space group {}",
-                out.size(), model.name, d_min, sg->short_name());
-    return out;
-}
