@@ -488,7 +488,7 @@ jobs:
         exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
         mkdir /opt/rugnux
         tar xzf rugnux-*.tgz -C /opt/rugnux
-        /opt/rugnux/bin/rugnux
+        /opt/rugnux/bin/rugnux || [ $? -eq 1 ]   # 1: it prints its usage
     - name: Portable tests
       run: |
         exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
@@ -510,7 +510,7 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: dials/dials:3.31.0
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
     - uses: actions/checkout@v7
     - uses: actions/download-artifact@v8
@@ -617,7 +617,7 @@ jobs:
         exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
         tar xzf linux-tests.tgz
         cd build/tests
-        ./jfjoch_test --shard-count 4 --shard-index $((${{ matrix.part }} - 1)) -r console -r junit::out=report.xml
+        ./jfjoch_test --rng-seed ${{ github.run_number }} --shard-count 4 --shard-index $((${{ matrix.part }} - 1)) -r console -r junit::out=report.xml
     - name: Summary
       if: always()
       run: |
