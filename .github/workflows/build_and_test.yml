@@ -13,48 +13,49 @@ jobs:
     steps:
     - uses: actions/checkout@v7
     - name: Tools
-      run: 'apt-get update
-
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        apt-get update
         apt-get -y install python3-venv default-jre-headless python3-setuptools python3-wheel
-
-        '
     - name: Build documentation
-      run: 'bash make_doc.sh
-
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        bash make_doc.sh
         rm -rf public/.doctrees
-
-        '
     - name: Build web frontend
-      run: 'cd frontend
-
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        cd frontend
         npm ci
-
         npm run build
-
         npm run licenses
-
         npm run redocly
-
         cp -a ../public dist/docs
-
-        '
     - name: Build python clients
-      run: bash gen_python_client.sh
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        bash gen_python_client.sh
     - name: Collect
-      run: 'mkdir prerequisites
-
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        mkdir prerequisites
         mv public prerequisites/docs_html
-
         mv frontend/dist prerequisites/frontend_dist
-
         mv dist prerequisites/python-clients
-
-        '
     - uses: actions/upload-artifact@v7
       with:
         name: prerequisites
         path: prerequisites/
         retention-days: 3
+    - name: Why it failed
+      if: failure()
+      shell: bash
+      run: |
+        sleep 1
+        enc() { cut -c1-300 | sed 's/%/%25/g; s/$/%0A/' | tr -d '\r\n'; }
+        echo "::error title=end of the log::$(tail -n 40 "$RUNNER_TEMP/step.log" | enc)"
+        echo "::error title=errors::$(grep -aE 'error|Error|ERROR|FAILED|fatal|not found' "$RUNNER_TEMP/step.log" | tail -n 25 | enc)"
+        df -h . | tail -1
   linux:
     name: build:linux-x86_64
     needs: prerequisites
@@ -69,35 +70,46 @@ jobs:
         name: prerequisites
         path: build
     - name: Web frontend
-      run: 'mv build/frontend_dist frontend/dist
-
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        mv build/frontend_dist frontend/dist
         git config --global --add safe.directory "$GITHUB_WORKSPACE"   # the checkout belongs to another user
-
-        '
     - name: Install CUDA
-      run: docker/install-cuda.sh
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        docker/install-cuda.sh
     - name: Configure
-      run: "cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DJFJOCH_VIEWER_BUILD=ON \\\n  -DJFJOCH_INSTALL_DRIVER_SOURCE=ON -DCMAKE_BUILD_RPATH_USE_ORIGIN=ON \\\n  -DCMAKE_CXX_FLAGS=\"-march=x86-64-v3\" -DCMAKE_C_FLAGS=\"-march=x86-64-v3\"\n"
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DJFJOCH_VIEWER_BUILD=ON \
+          -DJFJOCH_INSTALL_DRIVER_SOURCE=ON -DCMAKE_BUILD_RPATH_USE_ORIGIN=ON \
+          -DCMAKE_CXX_FLAGS="-march=x86-64-v3" -DCMAKE_C_FLAGS="-march=x86-64-v3"
     - name: Build
-      run: ninja -C build all jfjoch_plugin_test_files
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        ninja -C build all jfjoch_plugin_test_files
     - name: Portable tests
-      run: 'cd build/tests
-
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        cd build/tests
         ./jfjoch_test "[portable]"
-
-        '
     - name: Package
-      run: 'cd build
-
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        cd build
         cpack -G "TGZ;RPM;DEB"
-
         ls -l *.tgz *.rpm *.deb
-
-        '
     - name: Check the programs and the archives
-      run: tools/ci/check_linux_build.sh build
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        tools/ci/check_linux_build.sh build
     - name: Pack the test programs
-      run: "tar czf linux-tests.tgz build/tools/jfjoch_hdf5_test \\\n  build/tests/{jfjoch_test,jfjoch_plugin_test_files,jfjoch_hdf5_enospc_test,enospc_shim.so} build/xds-plugin/libjfjoch_xds_plugin.so* \\\n  build/detector_control/libjfjoch_sls*.so \\\n  tests/test_data/compression_benchmark.h5 tests/crystfel/jf4m.geom\n"
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        tar czf linux-tests.tgz build/tools/jfjoch_hdf5_test \
+          build/tests/{jfjoch_test,jfjoch_plugin_test_files,jfjoch_hdf5_enospc_test,enospc_shim.so} build/xds-plugin/libjfjoch_xds_plugin.so* \
+          build/detector_control/libjfjoch_sls*.so \
+          tests/test_data/compression_benchmark.h5 tests/crystfel/jf4m.geom
     - uses: actions/upload-artifact@v7
       with:
         name: linux
@@ -114,6 +126,15 @@ jobs:
         name: linux-tests
         path: linux-tests.tgz
         retention-days: 3
+    - name: Why it failed
+      if: failure()
+      shell: bash
+      run: |
+        sleep 1
+        enc() { cut -c1-300 | sed 's/%/%25/g; s/$/%0A/' | tr -d '\r\n'; }
+        echo "::error title=end of the log::$(tail -n 40 "$RUNNER_TEMP/step.log" | enc)"
+        echo "::error title=errors::$(grep -aE 'error|Error|ERROR|FAILED|fatal|not found' "$RUNNER_TEMP/step.log" | tail -n 25 | enc)"
+        df -h . | tail -1
   broker:
     name: test:broker
     needs: linux
@@ -126,19 +147,17 @@ jobs:
         name: linux
         path: packages
     - name: Install
-      run: 'rm packages/*driver* packages/*viewer*
-
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        rm packages/*driver* packages/*viewer*
         sudo apt-get update
-
         sudo apt-get -y install --no-install-recommends ./packages/*.deb
-
         # The stand-in for a DECTRIS detector listens on port 80, in a network of its own
-
         sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-
-        '
     - name: Broker tests
-      run: WORK=$PWD/broker-test tests/e2e/broker/run.sh "$(command -v jfjoch_broker)" "$(command -v jfjoch_writer)"
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        WORK=$PWD/broker-test tests/e2e/broker/run.sh "$(command -v jfjoch_broker)" "$(command -v jfjoch_writer)"
     - uses: actions/upload-artifact@v7
       if: failure()
       with:
@@ -149,6 +168,15 @@ jobs:
 
           '
         retention-days: 3
+    - name: Why it failed
+      if: failure()
+      shell: bash
+      run: |
+        sleep 1
+        enc() { cut -c1-300 | sed 's/%/%25/g; s/$/%0A/' | tr -d '\r\n'; }
+        echo "::error title=end of the log::$(tail -n 40 "$RUNNER_TEMP/step.log" | enc)"
+        echo "::error title=errors::$(grep -aE 'error|Error|ERROR|FAILED|fatal|not found' "$RUNNER_TEMP/step.log" | tail -n 25 | enc)"
+        df -h . | tail -1
   durin:
     name: test:durin
     needs: linux
@@ -160,15 +188,24 @@ jobs:
       with:
         name: linux-tests
     - name: HDF5
-      run: 'sudo apt-get update
-
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        sudo apt-get update
         sudo apt-get -y install --no-install-recommends libhdf5-dev hdf5-tools
-
         tar xzf linux-tests.tgz
-
-        '
     - name: Durin and the Jungfraujoch plugin
-      run: tests/e2e/durin/run.sh build
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        tests/e2e/durin/run.sh build
+    - name: Why it failed
+      if: failure()
+      shell: bash
+      run: |
+        sleep 1
+        enc() { cut -c1-300 | sed 's/%/%25/g; s/$/%0A/' | tr -d '\r\n'; }
+        echo "::error title=end of the log::$(tail -n 40 "$RUNNER_TEMP/step.log" | enc)"
+        echo "::error title=errors::$(grep -aE 'error|Error|ERROR|FAILED|fatal|not found' "$RUNNER_TEMP/step.log" | tail -n 25 | enc)"
+        df -h . | tail -1
   rugnux-9zlo:
     name: test:rugnux:9zlo
     needs: linux
@@ -185,27 +222,30 @@ jobs:
         path: tools/battery/e2e_data/open/9zlo
         key: 9zlo-${{ hashFiles('tools/battery/e2e_data.md5') }}
     - name: Images from Zenodo
-      run: tools/battery/e2e_fetch.sh tools/battery/e2e_data/open/9zlo
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        tools/battery/e2e_fetch.sh tools/battery/e2e_data/open/9zlo
     - name: Run and check
-      run: 'mkdir program
-
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        mkdir program
         tar xzf packages/rugnux-*.tgz -C program
-
         python3 -m venv venv
-
         venv/bin/pip install --quiet gemmi numpy h5py
-
         venv/bin/python tools/battery/battery.py --site tools/battery/site.e2e.json e2e --rugnux "$(find "$PWD/program" -name rugnux -type f)" --extra=--no-gpu
-
-        '
     - name: Report
       if: always()
-      run: cat tools/battery/e2e_data/runs/*/report.md >> "$GITHUB_STEP_SUMMARY"
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        cat tools/battery/e2e_data/runs/*/report.md >> "$GITHUB_STEP_SUMMARY"
+    - name: Why it failed
+      if: failure()
+      shell: bash
+      run: |
+        sleep 1
+        enc() { cut -c1-300 | sed 's/%/%25/g; s/$/%0A/' | tr -d '\r\n'; }
+        echo "::error title=end of the log::$(tail -n 40 "$RUNNER_TEMP/step.log" | enc)"
+        echo "::error title=errors::$(grep -aE 'error|Error|ERROR|FAILED|fatal|not found' "$RUNNER_TEMP/step.log" | tail -n 25 | enc)"
+        df -h . | tail -1
 'on':
   push: null
-  workflow_dispatch:
-    inputs:
-      create_release:
-        type: boolean
-        description: Create release
-        default: false
