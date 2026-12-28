@@ -40,15 +40,14 @@ baseline the compiler defaults to). The released binaries are compiled to a fixe
 
 | Release | Flags | Minimum CPU |
 | --- | --- | --- |
-| Linux (all packages, and the portable `.tgz`) | `-march=x86-64-v3 -flto=auto` | AVX2 + FMA + BMI2 — Intel Haswell (2013) / AMD Zen (2017) and newer |
+| Linux (all packages, and the portable `.tgz`) | `-march=x86-64-v3` | AVX2 + FMA + BMI2 — Intel Haswell (2013) / AMD Zen (2017) and newer |
 | Windows installer | `/arch:AVX` | AVX — Intel Sandy Bridge (2011) / AMD Bulldozer and newer |
 | macOS `.dmg` and `rugnux` `.tgz` | none (the compiler's default Apple Silicon target) | Any Apple Silicon Mac — M1 and newer |
 
 The Windows floor is lower because MSVC has no spelling for the `x86-64-v2` level; `/arch:AVX` is
 the nearest one and implies SSE4.1/4.2, which is what actually matters — without it Eigen has no
-vectorised `round` and falls back to a libm call per element. Link-time optimisation is applied on
-Linux only. The macOS artefacts need no flag: the Apple compiler's default target is already the
-M1, the oldest Apple Silicon chip.
+vectorised `round` and falls back to a libm call per element. The macOS artefacts need no flag: the Apple
+compiler's default target is already the M1, the oldest Apple Silicon chip.
 
 A binary will fault with an illegal instruction on a CPU below its floor. If you must run on older
 hardware, build from source without the flags.

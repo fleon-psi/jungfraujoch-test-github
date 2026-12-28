@@ -113,7 +113,7 @@ jobs:
         exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
         cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DJFJOCH_VIEWER_BUILD=ON \
           -DJFJOCH_INSTALL_DRIVER_SOURCE=ON -DCMAKE_BUILD_RPATH_USE_ORIGIN=ON \
-          -DCMAKE_CXX_FLAGS="-march=x86-64-v3 -flto=auto" -DCMAKE_C_FLAGS="-march=x86-64-v3 -flto=auto"
+          -DCMAKE_CXX_FLAGS="-march=x86-64-v3" -DCMAKE_C_FLAGS="-march=x86-64-v3"
     - name: Build
       run: |
         exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
@@ -702,6 +702,7 @@ jobs:
         echo "::error title=errors::$(grep -aE 'error|Error|ERROR|FAILED|fatal|not found' "$RUNNER_TEMP/step.log" | tail -n 25 | enc)"
         df -h . | tail -1
   publish:
+    if: false
     name: Publish release
     needs:
     - prerequisites

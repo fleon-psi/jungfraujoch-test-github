@@ -79,7 +79,7 @@ size_t ModelGridPoints(const gemmi::UnitCell &cell, const gemmi::SpaceGroup *sg,
 
 // What computing a model's structure factors on the CPU holds at its peak, per point of that grid: the density
 // and the bulk-solvent mask grids, and for each of them its transform's input copy, spectrum and coefficients,
-// with the two made at once (ModelValidation's compute_model_factors).
+// with the two made at once (ModelFitter::ComputeFactors, ModelValidation.cpp).
 constexpr size_t MODEL_FACTORS_BYTES_PER_GRID_POINT = 32;
 // What a molecular-replacement placement's structure factors and rigid body hold on the CPU at their peak, per
 // point of that grid: measured at under half of the above.
