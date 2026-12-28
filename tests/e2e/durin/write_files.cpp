@@ -2,11 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 // Writes one dataset of known content (test_case.h) with the Jungfraujoch file writer, into the current
-// directory. An optional fault makes the file differ from what check_plugin expects, to show it notices;
-// old_layout gives the files an earlier Jungfraujoch wrote when images were lost.
+// directory. An optional fault makes the file differ from what check_plugin expects, to show it notices.
 
-#include <algorithm>
-#include <filesystem>
 #include <iostream>
 
 #include "../../../common/DiffractionExperiment.h"
@@ -29,34 +26,6 @@ namespace {
         if (s == "vds") return FileWriterFormat::NXmxVDS;
         if (s == "integrated") return FileWriterFormat::NXmxIntegrated;
         throw std::runtime_error("Unknown layout " + s);
-    }
-
-    // The data files of an NXmxLegacy run as Jungfraujoch up to 1.0.2 left them: a file ended with the last image
-    // that arrived, and there was none if no image did.
-    void MakeOldLayout(const TestCase &c, const std::string &prefix) {
-        for (int first = 1, file = 1; first <= c.frames; first += c.images_per_file, file++) {
-            int last = std::min(c.frames, first + c.images_per_file - 1);
-            while (last >= first && c.lost.contains(last))
-                last--;
-
-            char number[16];
-            snprintf(number, sizeof(number), "%06d", file);
-            const std::string name = prefix + "_data_" + number + ".h5";
-            if (last < first) {
-                std::filesystem::remove(name);
-                continue;
-            }
-            const hid_t f = H5Fopen(name.c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
-            const hid_t d = H5Dopen2(f, "/entry/data/data", H5P_DEFAULT);
-            const hid_t a = H5Aopen(d, "image_nr_high", H5P_DEFAULT);
-            const hsize_t dim[3] = {static_cast<hsize_t>(last - first + 1), static_cast<hsize_t>(c.height),
-                                    static_cast<hsize_t>(c.width)};
-            if (H5Dset_extent(d, dim) < 0 || H5Awrite(a, H5T_NATIVE_INT, &last) < 0)
-                throw std::runtime_error("Cannot shorten " + name);
-            H5Aclose(a);
-            H5Dclose(d);
-            H5Fclose(f);
-        }
     }
 
     template<class T>
@@ -118,14 +87,12 @@ namespace {
         end.max_image_number = c.frames;
         writer.WriteHDF5(end);
         writer.Finalize();
-        if (fault == "old_layout")
-            MakeOldLayout(c, prefix);
     }
 }
 
 int main(int argc, char **argv) {
     if (argc < 2 + TEST_CASE_ARGS) {
-        std::cerr << "Usage: " << argv[0] << " <prefix> " << TEST_CASE_USAGE << " [pixel|swap|mask|pixel_size|old_layout]" << std::endl;
+        std::cerr << "Usage: " << argv[0] << " <prefix> " << TEST_CASE_USAGE << " [pixel|swap|mask|pixel_size]" << std::endl;
         return EXIT_FAILURE;
     }
     try {

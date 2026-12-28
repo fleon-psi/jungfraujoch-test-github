@@ -124,12 +124,23 @@ bool HDF5FilePusher::SendCalibration(const CompressedImage &message) {
 }
 
 void HDF5FilePusher::WriterThread() {
+    // After a write has failed (e.g. the disk is full) nothing more is written, but the images still come. Each has to be
+    // released: with one left as "sending" in the image buffer no further collection can start.
+    std::exception_ptr error;
     ImagePusherQueueElement e = writer_queue.GetBlocking();
     while (!e.end) {
-        SendImage(e.image_data, e.z->GetImageSize(), e.z->GetImageNumber());
+        if (!error) {
+            try {
+                SendImage(e.image_data, e.z->GetImageSize(), e.z->GetImageNumber());
+            } catch (...) {
+                error = std::current_exception();
+            }
+        }
         e.z->release();
         e = writer_queue.GetBlocking();
     }
+    if (error)
+        std::rethrow_exception(error);
 }
 
 std::string HDF5FilePusher::PrintSetup() const {

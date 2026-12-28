@@ -73,8 +73,6 @@ TEST_CASE("CBORSerialize_Start", "[CBOR][portable]") {
         .experiment_group = "p10001",
         .jfjoch_release = "1.4.98",
         .socket_number = 3,
-        .writer_index = 1,
-        .writer_count = 4,
         .writer_notification_zmq_addr = "tcp://1.2.3.4:5678",
         .jungfrau_conversion_enabled = true,
         .jungfrau_conversion_factor = 17.56f,
@@ -173,8 +171,6 @@ TEST_CASE("CBORSerialize_Start", "[CBOR][portable]") {
     CHECK(output_message.experiment_group == message.experiment_group);
     CHECK(output_message.jfjoch_release == message.jfjoch_release);
     CHECK(output_message.socket_number == message.socket_number);
-    CHECK(output_message.writer_index == message.writer_index);
-    CHECK(output_message.writer_count == message.writer_count);
     CHECK(output_message.writer_notification_zmq_addr == message.writer_notification_zmq_addr);
 
     CHECK(output_message.geometry_transformation_enabled == message.geometry_transformation_enabled);

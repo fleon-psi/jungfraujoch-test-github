@@ -136,8 +136,6 @@ def test_a_full_disk_ends_the_collection_with_an_error(tmp_path, broker_with_ful
     assert not (tmp_path / "run_master.h5").exists()
 
 
-@known_defect("after a file could not be written, no collection starts until the broker is restarted: "
-                          "'There are unfinished preview/sending jobs in the buffer', also after /initialize")
 def test_collection_after_the_disk_was_full(broker_with_full_disk):
     broker = broker_with_full_disk
     broker.raw("POST", "/start", dataset(file_prefix="run", images_per_trigger=8).to_dict())

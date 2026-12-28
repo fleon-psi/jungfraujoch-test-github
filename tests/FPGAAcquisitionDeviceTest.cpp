@@ -5,6 +5,7 @@
 // arrived, where it went, delays, the end of the data collection. The card itself is compared with the mock in
 // MockAcquisitionDeviceTest.cpp.
 
+#include <map>
 #include <catch2/catch_all.hpp>
 
 #include "../acquisition_device/MockAcquisitionDevice.h"
@@ -211,6 +212,57 @@ TEST_CASE("FPGAAcquisitionDevice_InternalGeneratorFrames", "[FPGAAcquisitionDevi
             const auto pixels = reinterpret_cast<const uint16_t *>(test.GetDeviceOutput(image, m)->pixels);
             CHECK(pixels[0] == 100 + (image % 2) * nmodules + m);
             CHECK(pixels[RAW_MODULE_SIZE - 1] == 100 + (image % 2) * nmodules + m);
+        }
+    }
+}
+
+// Keeps the first pixel of every gain and pedestal map the host loads into the card
+class CalibrationRecordingDevice : public MockAcquisitionDevice {
+    void HW_LoadCalibration(const LoadCalibrationConfig &config) override {
+        const DeviceOutput *input = buffer_device[config.handle];
+        const auto &stats = input->module_statistics;
+        if (stats.load_calibration_destination <= LOAD_CALIBRATION_DEST_GAIN_G2)
+            gain[{stats.load_calibration_destination, stats.module_number}] = *reinterpret_cast<const float *>(input->pixels);
+        else if (stats.load_calibration_destination <= LOAD_CALIBRATION_DEST_PEDESTAL_G2)
+            pedestal[{stats.load_calibration_destination, stats.module_number}] = input->pixels[0];
+    }
+public:
+    using MockAcquisitionDevice::MockAcquisitionDevice;
+    std::map<std::pair<uint32_t, uint32_t>, float> gain;       // by destination and module of the card
+    std::map<std::pair<uint32_t, uint32_t>, uint16_t> pedestal;
+};
+
+// The card of the second data stream gets the gain and the pedestal of its own modules, numbered from zero
+TEST_CASE("FPGAAcquisitionDevice_Calibration_DataStream", "[FPGAAcquisitionDevice]") {
+    const uint16_t nmodules = 4;
+    DiffractionExperiment x(DetJF(nmodules));
+    x.DataStreams(2);
+
+    JFCalibration calib(x);
+    for (int m = 0; m < nmodules; m++) {
+        // Gain of module m: 1 / (m + 1) in G0, 1 / (m + 11) in G1, 1 / (m + 21) in G2, so 1/gain is a whole number
+        std::vector<double> gain(3 * RAW_MODULE_SIZE);
+        for (int g = 0; g < 3; g++)
+            std::fill_n(gain.begin() + g * RAW_MODULE_SIZE, RAW_MODULE_SIZE, 1.0 / (m + 1 + 10 * g));
+        calib.GainCalibration(m) = JFModuleGainCalibration(gain);
+        for (int g = 0; g < 3; g++)
+            calib.Pedestal(m, g, 0) = JFModulePedestal(1000 * (g + 1) + m);
+    }
+
+    for (int stream = 0; stream < 2; stream++) {
+        CalibrationRecordingDevice test(stream, 64);
+        REQUIRE_NOTHROW(test.InitializeCalibration(x, calib));
+
+        REQUIRE(test.gain.size() == 3 * 2);
+        REQUIRE(test.pedestal.size() == 3 * 2);
+        for (int m = 0; m < 2; m++) {
+            const int module_abs = x.GetFirstModuleOfDataStream(stream) + m;
+            CHECK(test.gain[{LOAD_CALIBRATION_DEST_GAIN_G0, m}] == module_abs + 1);
+            CHECK(test.gain[{LOAD_CALIBRATION_DEST_GAIN_G1, m}] == module_abs + 11);
+            CHECK(test.gain[{LOAD_CALIBRATION_DEST_GAIN_G2, m}] == module_abs + 21);
+            CHECK(test.pedestal[{LOAD_CALIBRATION_DEST_PEDESTAL_G0, m}] == 1000 + module_abs);
+            CHECK(test.pedestal[{LOAD_CALIBRATION_DEST_PEDESTAL_G1, m}] == 2000 + module_abs);
+            CHECK(test.pedestal[{LOAD_CALIBRATION_DEST_PEDESTAL_G2, m}] == 3000 + module_abs);
         }
     }
 }

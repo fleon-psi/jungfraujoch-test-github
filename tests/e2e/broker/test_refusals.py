@@ -113,13 +113,16 @@ BOX = {"name": "x", "min_x_pxl": 1, "max_x_pxl": 2, "min_y_pxl": 1, "max_y_pxl":
 
 
 @pytest.mark.parametrize("path, change", [
+    pytest.param("/config/zeromq_preview", {"period_ms": -5}, id="negative preview period"),
+    pytest.param("/config/roi", {"box": {"rois": [BOX, BOX | {"max_x_pxl": 3}]}}, id="two regions of one name"),
+    pytest.param("/config/roi", {"box": {"rois": [BOX | {"name": "a/b"}]}}, id="slash in the name of a region"),
+])
+def test_settings_that_would_stop_every_collection(shared_broker, path, change):
+    assert not_refused(shared_broker, "PUT", path, {"both": settings(shared_broker, path) | change}) == []
+
+
+@pytest.mark.parametrize("path, change", [
     pytest.param(path, change, marks=known_defect(reason), id=name) for name, path, change, reason in [
-        ("negative preview period", "/config/zeromq_preview", {"period_ms": -5},
-         "accepted; the next collection ends after 30 s with an error, and no other can start until the broker is restarted"),
-        ("two regions of one name", "/config/roi", {"box": {"rois": [BOX, BOX | {"max_x_pxl": 3}]}},
-         "accepted; then no collection starts: 'Cannot create HDF5 dataset bit_index'"),
-        ("slash in the name of a region", "/config/roi", {"box": {"rois": [BOX | {"name": "a/b"}]}},
-         "accepted; then no collection starts: 'Cannot open/create HDF5 group a/b'"),
         ("box with its limits exchanged", "/config/roi", {"box": {"rois": [BOX | {"min_x_pxl": 9}]}}, "accepted"),
         ("negative resolution", "/config/spot_finding", {"high_resolution_limit": -1}, "accepted"),
         ("count time above the frame time", "/config/detector", {"count_time_us": 1500}, "accepted"),

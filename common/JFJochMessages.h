@@ -346,9 +346,6 @@ struct StartMessage {
     std::string jfjoch_release;
 
     std::optional<uint64_t> socket_number; // This is number of socket in ZeroMQ
-    // The data files of a run are dealt out in turn: data file f goes to writer f % writer_count.
-    std::optional<uint64_t> writer_index;
-    std::optional<uint64_t> writer_count;
     std::string writer_notification_zmq_addr; // Socket to inform detector on writer done
 
     std::optional<bool> jungfrau_conversion_enabled;

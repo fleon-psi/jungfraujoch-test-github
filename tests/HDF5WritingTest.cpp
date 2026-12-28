@@ -1718,6 +1718,55 @@ TEST_CASE("HDF5FilePusher_finalize_failure_recovers", "[HDF5FilePusher][Repro]")
     REQUIRE(H5Fget_obj_count(H5F_OBJ_ALL, H5F_OBJ_ALL) == 0);
 }
 
+// A failed write (disk full; here an image number the file has no place for) must give back every image of the
+// collection: with one left as "sending" in the buffer no further collection can start.
+TEST_CASE("HDF5FilePusher_write_failure_recovers", "[HDF5FilePusher]") {
+    RegisterHDF5Filter();
+
+    DiffractionExperiment x(DetJF(1));
+    x.FilePrefix("pusher_write_failure").ImagesPerTrigger(4)
+     .Compression(CompressionAlgorithm::NO_COMPRESSION).OverwriteExistingFiles(true);
+    StartMessage start_message;
+    x.FillMessage(start_message);
+
+    std::vector<int16_t> image(x.GetPixelsNum(), 7);
+    ImageBuffer buffer(64 * 1024 * 1024);
+    HDF5FilePusher pusher;
+
+    auto collect = [&](const std::vector<int64_t> &numbers) {
+        REQUIRE_NOTHROW(buffer.StartMeasurement(x));
+        pusher.StartDataCollection(start_message);
+        for (const int64_t number : numbers) {
+            DataMessage message{};
+            message.number = number;
+            message.image = CompressedImage(image, x.GetXPixelsNum(), x.GetYPixelsNum());
+            auto slot = buffer.GetImageSlot();
+            REQUIRE(slot != nullptr);
+            CBORStream2Serializer serializer(static_cast<uint8_t *>(slot->GetImage()), x.GetImageBufferLocationSize());
+            serializer.SerializeImage(message);
+            slot->SetImageNumber(number);
+            slot->SetImageSize(serializer.GetBufferSize());
+            slot->ReadyToSend();
+            pusher.SendImage(*slot);
+        }
+        EndMessage end_message{};
+        end_message.max_image_number = 4;
+        pusher.EndDataCollection(end_message);
+    };
+
+    CHECK_THROWS_AS(collect({0, 1, 99, 2, 3}), JFJochException);
+    REQUIRE(buffer.Finalize(std::chrono::seconds(1)));
+
+    CHECK_NOTHROW(collect({0, 1, 2, 3}));
+    CHECK(pusher.GetImagesWritten() == 4);
+    REQUIRE(buffer.Finalize(std::chrono::seconds(1)));
+
+    for (const auto &e : std::filesystem::directory_iterator("."))
+        if (e.path().filename().string().starts_with("pusher_write_failure"))
+            std::filesystem::remove(e.path());
+    REQUIRE(H5Fget_obj_count(H5F_OBJ_ALL, H5F_OBJ_ALL) == 0);
+}
+
 // A link that is written in the file and points at something not there is NOT an existing dataset.
 // Every DECTRIS Eiger master links saturation_value, pixel_mask, bit_depth_readout and
 // serial_number into a companion <prefix>_meta.h5, and that file is routinely not kept when a

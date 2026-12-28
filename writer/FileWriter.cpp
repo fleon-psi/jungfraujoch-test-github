@@ -71,7 +71,6 @@ void FileWriter::WriteHDF5(const DataMessage& msg) {
                               "Image number outside the collection's declared range");
 
     images_in_run = std::max<uint64_t>(images_in_run, msg.number + 1);
-    image_compression = msg.image.GetCompressionAlgorithm();
 
     if (master_file)
         master_file->AddAzIntCount(msg.az_int_profile_count);
@@ -138,26 +137,6 @@ void FileWriter::CloseOldFiles(uint64_t current_image_number) {
             CloseFile(f);
         else
             break;
-    }
-}
-
-// NXmxLegacy: a data file of this writer whose images were all lost is written too, with no image in it. The
-// master links to it, and a reader (Durin among them) fails on a link to nothing or stops counting images there.
-void FileWriter::WriteLostFiles() {
-    if (format != FileWriterFormat::NXmxLegacy)
-        return;
-    // A stream that does not say how many writers there are (an older jfjoch_broker): the file may be another's.
-    const uint64_t writers = start_message.writer_count.value_or(start_message.socket_number ? 0 : 1);
-    if (writers == 0)
-        return;
-    for (uint64_t f = start_message.writer_index.value_or(0); f * start_message.images_per_file < images_in_run;
-         f += writers) {
-        if (closed_files.contains(f) || open_files.contains(f))
-            continue;
-        HDF5DataFile file(start_message, f, HDF5Metadata::DataFileName(start_message, f));
-        // Declared compressed as the others are: Durin takes the compression of the run from its first data file
-        file.CreateEmptyFile(start_message, image_compression);
-        file.Close(images_in_run);
     }
 }
 
@@ -343,19 +322,13 @@ void FileWriter::WriteHDF5(const EndMessage &msg) {
     std::lock_guard<std::mutex> lock(hdf5_mutex);
     images_in_run = std::max(images_in_run, msg.max_image_number);
 
-    std::exception_ptr first_exception;
-    try {
-        WriteLostFiles();
-    } catch (...) {
-        first_exception = std::current_exception();
-    }
-
     if (master_file) {
         // Every data file is closed - and so in place under its final name - before the master
         // appears under its own: a reader that finds the final master can then count on the data
         // files it links to. A data file that fails to close does not cost the master; the failure
         // is reported after it. For NXmxIntegrated file 0 is the master's own image dataset, so
         // there a failure does stop the master.
+        std::exception_ptr first_exception;
         for (uint64_t f = 0; f < files.size(); ++f) {
             try {
                 CloseFile(f);
@@ -368,10 +341,10 @@ void FileWriter::WriteHDF5(const EndMessage &msg) {
             std::rethrow_exception(first_exception);
 
         master_file->Finalize(msg);
-    }
 
-    if (first_exception)
-        std::rethrow_exception(first_exception);
+        if (first_exception)
+            std::rethrow_exception(first_exception);
+    }
 }
 
 void FileWriter::WriteResultFiles(const EndMessage &msg, Logger &logger) {

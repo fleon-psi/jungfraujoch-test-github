@@ -754,10 +754,6 @@ inline void CBOR_ENC_START_USER_DATA(CborEncoder& encoder, const char* key,
     j["jfjoch_release"] = message.jfjoch_release;
     if (message.socket_number)
         j["socket_number"] = message.socket_number.value();
-    if (message.writer_index)
-        j["writer_index"] = message.writer_index.value();
-    if (message.writer_count)
-        j["writer_count"] = message.writer_count.value();
     if (message.bit_depth_readout)
         j["bit_depth_readout"] = message.bit_depth_readout.value();
     if (message.underload_value)

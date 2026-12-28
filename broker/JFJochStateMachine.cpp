@@ -1000,6 +1000,7 @@ void JFJochStateMachine::SetROIDefinition(const ROIDefinition &input) {
     if (IsRunning())
         throw WrongDAQStateException("ROI can be modified only when detector is not running");
 
+    input.CheckNames();
     experiment.ROI().SetROI(input);
     UpdateROIDefinition();
 }

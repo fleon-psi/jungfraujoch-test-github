@@ -125,7 +125,6 @@ HDF5ImageSource::GetDataset(const HDF5ImageLocator::Location &loc) const {
     auto dim = dataspace.GetDimensions();
     if (entry.multichannel)
         entry.channels = dim[1];
-    entry.images = dim[0];
     entry.height = dim[rank - 2];
     entry.width = dim[rank - 1];
     entry.mode = CalcImageMode(datatype.GetElemSize(), datatype.IsFloat(), datatype.IsSigned());
@@ -176,8 +175,6 @@ HDF5ImageSource::GetDataset(const HDF5ImageLocator::Location &loc) const {
 
 bool HDF5ImageSource::IsWritten(const HDF5ImageLocator::Location &loc) const {
     const auto &ds = GetDataset(loc);
-    if (loc.local_index >= ds.images)
-        return false;
     if (!ds.direct_chunk)
         return true;
     if (ds.multichannel)

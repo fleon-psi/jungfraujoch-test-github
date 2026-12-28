@@ -67,6 +67,4 @@ public:
     size_t GetNumImages() const;
 
     void CreateFile(const DataMessage& msg, std::shared_ptr<HDF5File> data_file);
-    // The file of images that were all lost
-    void CreateEmptyFile(const StartMessage &msg, CompressionAlgorithm compression);
 };

@@ -211,15 +211,6 @@ void HDF5DataFile::CreateFile(const DataMessage& msg, std::shared_ptr<HDF5File> 
         p->OpenFile(*data_file, msg, images_per_file);
 }
 
-void HDF5DataFile::CreateEmptyFile(const StartMessage &msg, CompressionAlgorithm compression) {
-    manage_file = true;
-    DataMessage no_image{};
-    no_image.image = CompressedImage(nullptr, 0, msg.image_size_x, msg.image_size_y,
-                                     CalcImageMode(msg.bit_depth_image / 8, false, msg.pixel_signed),
-                                     compression);
-    CreateFile(no_image, std::make_shared<HDF5File>(tmp_filename));
-}
-
 void HDF5DataFile::Write(const DataMessage &msg, uint64_t image_number) {
     if (closed)
         throw JFJochException(JFJochExceptionCategory::FileWriteError,

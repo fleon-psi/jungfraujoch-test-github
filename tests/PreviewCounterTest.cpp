@@ -4,6 +4,7 @@
 #include <thread>
 #include <catch2/catch_all.hpp>
 #include "../preview/PreviewCounter.h"
+#include "../common/JFJochException.h"
 
 TEST_CASE("PreviewCount", "") {
     PreviewCounter counter(std::chrono::seconds(1));
@@ -38,4 +39,11 @@ TEST_CASE("PreviewCount_Off", "") {
     REQUIRE(!counter.GeneratePreview());
     std::this_thread::sleep_for(std::chrono::seconds(1));
     REQUIRE(!counter.GeneratePreview());
+}
+
+TEST_CASE("PreviewCounter_NegativePeriod", "[PreviewCounter]") {
+    PreviewCounter counter(std::chrono::seconds(0));
+    REQUIRE_THROWS_AS(counter.Period(std::chrono::microseconds(-1)), JFJochException);
+    REQUIRE(counter.GetPeriod() == std::chrono::microseconds(0));
+    REQUIRE(counter.GeneratePreview());
 }

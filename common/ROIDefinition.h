@@ -14,4 +14,7 @@ struct ROIDefinition {
     std::vector<ROIBox> boxes;
     std::vector<ROICircle> circles;
     std::vector<ROIAzimuthal> azimuthal;
+
+    // Each name becomes a group of the HDF5 file: throws if one is empty, has a slash, or is used twice
+    void CheckNames() const;
 };

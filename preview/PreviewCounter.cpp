@@ -14,9 +14,6 @@ bool PreviewCounter::GeneratePreview() {
 
     if (period.value().count() == 0)
         return true;
-    if (period.value().count() < 0)
-        throw JFJochException(JFJochExceptionCategory::InputParameterBelowMin,
-                              "Preview period must be zero or above");
     auto now = std::chrono::system_clock::now();
 
     if (now > last_preview + period.value()) {
@@ -27,6 +24,10 @@ bool PreviewCounter::GeneratePreview() {
 }
 
 PreviewCounter &PreviewCounter::Period(const std::optional<std::chrono::microseconds> &in_period) {
+    // Refused here: an exception while an image is being sent would keep its slot of the image buffer for ever
+    if (in_period && in_period->count() < 0)
+        throw JFJochException(JFJochExceptionCategory::InputParameterBelowMin, "Preview period must be zero or above");
+
     std::unique_lock ul(m);
     period = in_period;
     return *this;

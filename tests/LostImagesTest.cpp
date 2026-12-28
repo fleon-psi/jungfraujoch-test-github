@@ -30,6 +30,28 @@ namespace {
         return std::min(IMAGES_PER_FILE, IMAGES - file * IMAGES_PER_FILE);
     }
 
+    bool FileLost(const std::set<int> &lost, int file) {
+        for (int i = 0; i < FullLength(file); i++)
+            if (!lost.contains(file * IMAGES_PER_FILE + i))
+                return false;
+        return true;
+    }
+
+    // The images our reader finds. An NXmxLegacy data file is not there if all its images were lost, and the
+    // reader's sweep goes from the first data file to the last one there is.
+    struct Sweep {
+        int first = 0;
+        int end = IMAGES;
+        Sweep(FileWriterFormat format, const std::set<int> &lost) {
+            if (format != FileWriterFormat::NXmxLegacy)
+                return;
+            while (FileLost(lost, first / IMAGES_PER_FILE))
+                first += IMAGES_PER_FILE;
+            for (int file = DATA_FILES - 1; FileLost(lost, file); file--)
+                end = file * IMAGES_PER_FILE;
+        }
+    };
+
     struct Pattern {
         std::string name;
         std::set<int> lost;
@@ -49,6 +71,7 @@ namespace {
         start_message.max_spot_count = 0; // writing the empty spot arrays would take most of the test's time
         start_message.pixel_mask["default"] = std::vector<uint32_t>(x.GetPixelsNum(), 0);
 
+        RegisterHDF5Filter();
         FileWriter writer(start_message);
         for (int i = 0; i < IMAGES; i++) {
             if (lost.contains(i))
@@ -69,36 +92,6 @@ namespace {
         writer.Finalize();
     }
 
-    // What writers up to 1.0.2 left of the same run: a data file ended with the last image written to it, and
-    // one that got no image was not there. Returns the images up to the last one there is.
-    int MakeOldLayout(const std::string &prefix, const std::set<int> &lost) {
-        int images = 0;
-        for (int file = 0; file < DATA_FILES; file++) {
-            int length = FullLength(file);
-            while (length > 0 && lost.contains(file * IMAGES_PER_FILE + length - 1))
-                length--;
-            if (length == 0) {
-                std::filesystem::remove(DataFile(prefix, file));
-                continue;
-            }
-            const hid_t f = H5Fopen(DataFile(prefix, file).c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
-            const hid_t d = H5Dopen2(f, "/entry/data/data", H5P_DEFAULT);
-            hsize_t dims[3];
-            const hid_t space = H5Dget_space(d);
-            H5Sget_simple_extent_dims(space, dims, nullptr);
-            dims[0] = length;
-            REQUIRE(H5Dset_extent(d, dims) >= 0);
-            const hid_t a = H5Aopen(d, "image_nr_high", H5P_DEFAULT);
-            images = file * IMAGES_PER_FILE + length;
-            REQUIRE(H5Awrite(a, H5T_NATIVE_INT, &images) >= 0);
-            H5Aclose(a);
-            H5Sclose(space);
-            H5Dclose(d);
-            H5Fclose(f);
-        }
-        return images;
-    }
-
     void RemoveRun(const std::string &prefix) {
         std::filesystem::remove(prefix + "_master.h5");
         for (int file = 0; file < DATA_FILES; file++)
@@ -106,13 +99,13 @@ namespace {
     }
 
     template<class T>
-    void CheckImages(const std::string &prefix, const std::set<int> &lost, int images = IMAGES) {
+    void CheckImages(const std::string &prefix, const std::set<int> &lost, const Sweep &sweep) {
         JFJochHDF5Reader reader;
         reader.ReadFile(prefix + "_master.h5");
-        REQUIRE(reader.GetNumberOfImages() == images);
-        for (int i = 0; i < images; i++) {
+        REQUIRE(reader.GetNumberOfImages() == sweep.end - sweep.first);
+        for (int i = sweep.first; i < sweep.end; i++) {
             INFO("image " << i);
-            const auto raw = reader.GetRawImage(i);
+            const auto raw = reader.GetRawImage(i - sweep.first);
             CHECK((raw == nullptr) == lost.contains(i));
             if (!raw)
                 continue;
@@ -123,16 +116,15 @@ namespace {
         }
     }
 
-    void CheckPerImageArrays(const std::string &prefix, const std::set<int> &lost) {
+    void CheckPerImageArrays(const std::string &prefix, const std::set<int> &lost, const Sweep &sweep) {
         JFJochHDF5Reader reader;
         reader.ReadFile(prefix + "_master.h5");
         const auto dataset = reader.GetDataset();
-        CHECK(dataset->source_image_number.empty()); // image i of the file is image i of the run
-        REQUIRE(dataset->bkg_estimate.size() == IMAGES);
-        for (int i = 0; i < IMAGES; i++) {
+        REQUIRE(dataset->bkg_estimate.size() == sweep.end - sweep.first);
+        for (int i = sweep.first; i < sweep.end; i++) {
             INFO("image " << i);
             if (!lost.contains(i))
-                CHECK(dataset->bkg_estimate[i] == 10.0f + i);
+                CHECK(dataset->bkg_estimate[i - sweep.first] == 10.0f + i);
         }
     }
 
@@ -148,6 +140,10 @@ namespace {
             if (format == FileWriterFormat::NXmxLegacy) {
                 name += "_00000" + std::to_string(i / IMAGES_PER_FILE + 1);
                 index = i % IMAGES_PER_FILE;
+                if (FileLost(lost, i / IMAGES_PER_FILE)) {
+                    CHECK_FALSE(master.Exists(name));
+                    continue;
+                }
             }
             HDF5DataSet data(master, name);
             const auto dim = HDF5DataSpace(data).GetDimensions();
@@ -159,21 +155,32 @@ namespace {
         }
     }
 
-    void CheckPlugin(const std::string &prefix, const std::set<int> &lost, int images = IMAGES) {
+    void CheckPlugin(const std::string &prefix, FileWriterFormat format, const std::set<int> &lost) {
         int info[1024] = {}, error_flag = 0, nx = 0, ny = 0, nbytes = 0, frames = 0;
         float qx = 0, qy = 0;
         plugin_open((prefix + "_master.h5").c_str(), info, &error_flag);
+        if (format == FileWriterFormat::NXmxLegacy && FileLost(lost, 0)) {
+            CHECK(error_flag == -1); // the run is refused
+            return;
+        }
         REQUIRE(error_flag == 0);
         plugin_get_header(&nx, &ny, &nbytes, &qx, &qy, &frames, info, &error_flag);
         REQUIRE(error_flag == 0);
-        CHECK(frames == images);
-        for (int frame = 1; frame <= images; frame++) {
+        // NXmxLegacy: only the frames before the first data file that is not there, each under its own number
+        int expected_frames = IMAGES;
+        for (int file = DATA_FILES - 1; format == FileWriterFormat::NXmxLegacy && file > 0; file--)
+            if (FileLost(lost, file))
+                expected_frames = file * IMAGES_PER_FILE;
+        CHECK(frames == expected_frames);
+        for (int frame = 1; frame <= IMAGES; frame++) {
             INFO("frame " << frame);
             std::vector<int> data(static_cast<size_t>(nx) * ny, 12345);
             plugin_get_data(&frame, &nx, &ny, data.data(), info, &error_flag);
-            if (lost.contains(frame - 1)) {
+            if (frame > expected_frames) {
+                CHECK(error_flag == -1);
+            } else if (lost.contains(frame - 1)) {
                 // No image, or through a virtual dataset one of masked pixels
-                CHECK((error_flag == -2
+                CHECK((error_flag == -1
                        || (error_flag == 0 && std::all_of(data.begin(), data.end(), [](int p) { return p == -1; }))));
             } else {
                 CHECK(error_flag == 0);
@@ -192,6 +199,7 @@ namespace {
             Pattern{"end of a later file", {14}},
             Pattern{"a whole file", {15, 16, 17, 18, 19}},
             Pattern{"the first file", {0, 1, 2, 3, 4}},
+            Pattern{"the last file", {20, 21, 22}},
             Pattern{"end of the run", {21, 22}},
             Pattern{"all of these", {4, 5, 7, 14, 15, 16, 17, 18, 19, 22}});
     }
@@ -206,14 +214,15 @@ TEMPLATE_TEST_CASE("LostImages_ReadBack", "[HDF5][LostImages]", uint16_t, int16_
     const std::string prefix = "test_lost_images";
     RemoveRun(prefix);
     WriteRun<TestType>(prefix, format, pattern.lost);
-    CheckImages<TestType>(prefix, pattern.lost);
-    CheckPerImageArrays(prefix, pattern.lost);
+    const Sweep sweep(format, pattern.lost);
+    CheckImages<TestType>(prefix, pattern.lost, sweep);
+    CheckPerImageArrays(prefix, pattern.lost, sweep);
     CheckThroughHDF5<TestType>(prefix, format, pattern.lost);
     RemoveRun(prefix);
     REQUIRE(H5Fget_obj_count(H5F_OBJ_ALL, H5F_OBJ_ALL) == 0);
 }
 
-// NXmxLegacy: any reader counts images_per_file images for each data file, and takes an unwritten one for lost.
+// NXmxLegacy: a data file that is there has its full length, as readers count images through these lengths.
 TEST_CASE("LostImages_LegacyFileLength", "[HDF5][LostImages]") {
     const auto pattern = LostPattern();
     INFO("lost: " << pattern.name);
@@ -223,7 +232,9 @@ TEST_CASE("LostImages_LegacyFileLength", "[HDF5][LostImages]") {
     WriteRun<uint16_t>(prefix, FileWriterFormat::NXmxLegacy, pattern.lost);
     for (int file = 0; file < DATA_FILES; file++) {
         INFO("data file " << file + 1);
-        REQUIRE(std::filesystem::exists(DataFile(prefix, file)));
+        REQUIRE(std::filesystem::exists(DataFile(prefix, file)) != FileLost(pattern.lost, file));
+        if (FileLost(pattern.lost, file))
+            continue;
         const hsize_t length = FullLength(file);
         HDF5ReadOnlyFile f(DataFile(prefix, file));
         HDF5DataSet data(f, "/entry/data/data");
@@ -237,29 +248,6 @@ TEST_CASE("LostImages_LegacyFileLength", "[HDF5][LostImages]") {
     RemoveRun(prefix);
 }
 
-// One writer of several: it cannot tell which of the missing data files is another writer's, unless told.
-TEST_CASE("LostImages_LegacyOneWriterOfTwo", "[HDF5][LostImages]") {
-    const std::string prefix = "test_lost_two";
-    RemoveRun(prefix);
-    DiffractionExperiment x(DetJF(1));
-    x.FilePrefix(prefix).ImagesPerTrigger(IMAGES).ImagesPerFile(IMAGES_PER_FILE).OverwriteExistingFiles(true);
-    x.SetFileWriterFormat(FileWriterFormat::NXmxLegacy).BitDepthImage(16).PixelSigned(false);
-    StartMessage start_message;
-    x.FillMessage(start_message);
-    start_message.write_master_file = false;
-    start_message.socket_number = 1;
-    start_message.writer_index = 1;
-    start_message.writer_count = 2;
-    FileWriter writer(start_message);
-    EndMessage end_message{};
-    end_message.max_image_number = IMAGES;
-    writer.WriteHDF5(end_message);
-    writer.Finalize();
-    for (int file = 0; file < DATA_FILES; file++)
-        CHECK(std::filesystem::exists(DataFile(prefix, file)) == (file % 2 == 1));
-    RemoveRun(prefix);
-}
-
 TEST_CASE("LostImages_XDSPlugin", "[HDF5][LostImages][XDS][Plugin]") {
     const auto pattern = LostPattern();
     const auto format = GENERATE(FileWriterFormat::NXmxLegacy, FileWriterFormat::NXmxVDS,
@@ -269,22 +257,6 @@ TEST_CASE("LostImages_XDSPlugin", "[HDF5][LostImages][XDS][Plugin]") {
     const std::string prefix = "test_lost_plugin";
     RemoveRun(prefix);
     WriteRun<uint16_t>(prefix, format, pattern.lost);
-    CheckPlugin(prefix, pattern.lost);
-    RemoveRun(prefix);
-}
-
-// Files written before a data file kept its full length
-TEST_CASE("LostImages_OldLayout", "[HDF5][LostImages][XDS][Plugin]") {
-    const auto pattern = LostPattern();
-    INFO("lost: " << pattern.name);
-
-    const std::string prefix = "test_lost_old";
-    RemoveRun(prefix);
-    WriteRun<uint16_t>(prefix, FileWriterFormat::NXmxLegacy, pattern.lost);
-    const int images = MakeOldLayout(prefix, pattern.lost);
-    CheckPlugin(prefix, pattern.lost, images);
-    // The project's reader starts a sweep at the first data file there is, by design
-    if (std::filesystem::exists(DataFile(prefix, 0)))
-        CheckImages<uint16_t>(prefix, pattern.lost, images);
+    CheckPlugin(prefix, format, pattern.lost);
     RemoveRun(prefix);
 }

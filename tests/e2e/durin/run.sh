@@ -36,7 +36,6 @@ if ! h5cc -showconfig | grep -qi 'threadsafety: yes'; then
 fi
 
 bad=0
-OPTION=      # of write_files, for the cases that follow
 result() { printf '%-6s %-13s %-7s %s\n' "$@"; }
 
 check() { # <plugin> <name> <case...>: compare the files <name>_*.h5 with the case
@@ -55,7 +54,7 @@ show() { grep -ha '^FAIL' "$1" | sort -u | head -4 | sed 's/^/         /'; }
 #   check stays in, and the day it passes the run turns red, so that the case is moved to "pass".
 expect() {
     local want=$1 plugins=$2 name=$3; shift 3
-    "$WRITE" "$name" "$@" $OPTION > "$name.write.log" 2>&1 || { result ERROR "$name" writer "$*"; tail -3 "$name.write.log"; bad=1; return; }
+    "$WRITE" "$name" "$@" > "$name.write.log" 2>&1 || { result ERROR "$name" writer "$*"; tail -3 "$name.write.log"; bad=1; return; }
     for plugin in ${plugins//,/ }; do
         if check "$plugin" "$name" "$@"; then
             if [ "$want" = pass ]; then
@@ -126,22 +125,15 @@ expect pass  jfjoch zstd_vds u16 zstd vds 1031 515 25 10 raw -
 echo "===== Images lost at the end of a data file, at its start, and a whole data file of them"
 # Every data file keeps its full length, so every other frame keeps its number. This needs a build whose
 # writer does that: with one of Jungfraujoch 1.0.2 or earlier these cases fail in the legacy layout.
+# A legacy data file of which every image was lost does not exist: Durin fails on the link to it, our plugin
+# gives no frame after it.
 for layout in legacy vds integrated; do
+    [ $layout = legacy ] && whole_file=known || whole_file=pass
     expect pass $ALL "lost_end_$layout"   u16 lz4 $layout 1031 515 25 10 raw 10
     expect pass $ALL "lost_start_$layout" u16 lz4 $layout 1031 515 25 10 raw 1,11
-    expect pass $ALL "lost_file_$layout"  u16 lz4 $layout 1031 515 25 5 raw 6,7,8,9,10
-    expect pass $ALL "lost_first_$layout" u16 lz4 $layout 1031 515 25 5 raw 1,2,3,4,5
+    expect $whole_file $ALL "lost_file_$layout"  u16 lz4 $layout 1031 515 25 5 raw 6,7,8,9,10
+    expect $whole_file $ALL "lost_first_$layout" u16 lz4 $layout 1031 515 25 5 raw 1,2,3,4,5
 done
-OPTION=old_layout
-# Files written by Jungfraujoch up to 1.0.2: a data file ends at the last image that arrived, and is not there
-# if none did. image_nr_low of each data file says where its images belong; Durin does not read it, and
-# takes every later frame for an earlier one, or fails on the link to the missing file.
-for lost in end:10:10 file:5:6,7,8,9,10 first:5:1,2,3,4,5; do
-    IFS=: read -r what per_file frames <<< "$lost"
-    expect known durin  "old_lost_$what" u16 lz4 legacy 1031 515 25 "$per_file" raw "$frames"
-    expect pass  jfjoch "old_lost_$what" u16 lz4 legacy 1031 515 25 "$per_file" raw "$frames"
-done
-OPTION=
 
 echo "===== Planted faults: the check has to fail"
 planted pixel      'frame 25: 1 of .* x=1030 y=514'

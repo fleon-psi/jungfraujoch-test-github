@@ -761,6 +761,9 @@ namespace {
         }
     };
 
+    // Exit status of a run that Ctrl+C cut short, as a shell reports SIGINT
+    constexpr int EXIT_INTERRUPTED = 130;
+
     // --simulate-live: a stored sweep read as the collection it was while being written - image i is
     // read no earlier than (i + 1) frame times after the run began.
     std::chrono::microseconds simulated_frame_time{0};
@@ -3938,7 +3941,7 @@ int RugnuxInputRun::PrepareRugnuxInput() {
         console->Finish();
         console->Rule('=');
         PrintClosing(*console, output_prefix, files_since, console->Elapsed());
-        return 0;
+        return result.cancelled ? EXIT_INTERRUPTED : EXIT_SUCCESS;
     }
 
     // --mode calibration: fit the detector geometry to the calibrant's powder rings, measured over
@@ -4894,7 +4897,7 @@ int RugnuxInputRun::RunPreparedInput() {
 
     console->Finish();
     PrintSummary(*console, doc, output_prefix, files_since, provenance.wall_time_s);
-    return EXIT_SUCCESS;
+    return result.cancelled ? EXIT_INTERRUPTED : EXIT_SUCCESS;
 }
 
 // An input's dataset as a stills run reads it: a sweep of frame files in file order, whatever angles it states.

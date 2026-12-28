@@ -197,7 +197,10 @@ void JFJochReceiverFPGA::SummationThread(uint16_t data_stream,
         current_status.SetStatus(GetStatus());
     }
 
-    if (!summation.empty())
+    // Without one of its frames, the module counts as not collected for this image
+    if (local_summation.empty())
+        summation.AddEmptyOutput();
+    else
         summation.AddFPGAOutput(local_summation.GetOutput(), 4);
 }
 

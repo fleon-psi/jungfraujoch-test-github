@@ -154,25 +154,25 @@ void FPGAAcquisitionDevice::InitializeCalibration(const DiffractionExperiment &e
 
     for (uint32_t m = 0; m < modules; m++) {
         if (experiment.IsFixedGainG1()) {
-            calib.GainCalibration(m).ExportFixedG1(buffer_device[0]);
+            calib.GainCalibration(offset + m).ExportFixedG1(buffer_device[0]);
             buffer_device[0]->module_statistics.module_number = m;
             buffer_device[0]->module_statistics.load_calibration_destination = LOAD_CALIBRATION_DEST_GAIN_G1;
             LoadCalibration(0);
         } else {
             if (experiment.IsUsingGainHG0())
-                calib.GainCalibration(m).ExportHG0(buffer_device[0]);
+                calib.GainCalibration(offset + m).ExportHG0(buffer_device[0]);
             else
-                calib.GainCalibration(m).ExportG0(buffer_device[0]);
+                calib.GainCalibration(offset + m).ExportG0(buffer_device[0]);
             buffer_device[0]->module_statistics.module_number = m;
             buffer_device[0]->module_statistics.load_calibration_destination = LOAD_CALIBRATION_DEST_GAIN_G0;
             LoadCalibration(0);
 
-            calib.GainCalibration(m).ExportG1(buffer_device[0]);
+            calib.GainCalibration(offset + m).ExportG1(buffer_device[0]);
             buffer_device[0]->module_statistics.module_number = m;
             buffer_device[0]->module_statistics.load_calibration_destination = LOAD_CALIBRATION_DEST_GAIN_G1;
             LoadCalibration(0);
 
-            calib.GainCalibration(m).ExportG2(buffer_device[0]);
+            calib.GainCalibration(offset + m).ExportG2(buffer_device[0]);
             buffer_device[0]->module_statistics.module_number = m;
             buffer_device[0]->module_statistics.load_calibration_destination = LOAD_CALIBRATION_DEST_GAIN_G2;
             LoadCalibration(0);

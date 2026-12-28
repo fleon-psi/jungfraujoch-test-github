@@ -308,3 +308,16 @@ TEST_CASE("ROIMap_Empty") {
     }
     REQUIRE(err == 0);
 }
+
+TEST_CASE("ROIDefinition_CheckNames", "[ROIMap]") {
+    ROIDefinition roi{.boxes = {ROIBox("a", 1, 5, 2, 8)}, .circles = {ROICircle("b", 100, 100, 10)}};
+    CHECK_NOTHROW(roi.CheckNames());
+
+    roi.azimuthal = {ROIAzimuthal("a", 3.0f, 8.0f)};
+    CHECK_THROWS_AS(roi.CheckNames(), JFJochException);
+
+    for (const std::string name : {"", "a/b"}) {
+        roi.azimuthal = {ROIAzimuthal(name, 3.0f, 8.0f)};
+        CHECK_THROWS_AS(roi.CheckNames(), JFJochException);
+    }
+}

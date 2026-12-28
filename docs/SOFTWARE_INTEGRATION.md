@@ -97,12 +97,21 @@ bitshuffle/Zstandard**: from `NXmxLegacy` it returns noise without reporting an 
 
 ### Lost images in `NXmxLegacy`
 
-For an image that never reached the writer both plugins report that the frame cannot be opened (error -2),
-and every other frame keeps its number. This needs files written by Jungfraujoch later than 1.0.2: earlier
-versions ended a data file at the last image that arrived, and Durin, which counts frames through the
-lengths of the data files, takes every later frame of such a run for an earlier one, at the wrong angle.
-If a whole data file is absent it does not read the run at all. The Jungfraujoch plugin reads those files
-correctly too. `NXmxVDS` is not affected.
+For an image that never reached the writer both plugins return an error; XDS reports that it cannot read
+the image and goes on, and every other frame keeps its number. This needs files written by Jungfraujoch
+1.1.0 or later. Earlier versions ended a data file at the last image that arrived, and a plugin that counts
+frames through the lengths of the data files, as both do, takes every later frame of such a run for an
+earlier one, at the wrong angle.
+
+If every image of a data file was lost, that file does not exist and the link to it in the master leads
+nowhere. No frame is taken for another, but the run is not read in full:
+
+* **Durin** cannot read the run at all: XDS crashes when it opens the run (Durin of February 2026).
+* The **Jungfraujoch plugin** gives the frames before the missing file and returns an error for all frames
+  after it. If the first data file is missing, it does not open the run.
+
+`NXmxVDS` is not affected: the lost images, a whole data file of them included, are masked, and all others
+are read.
 
 ### How this is tested
 

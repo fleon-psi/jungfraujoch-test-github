@@ -3567,6 +3567,7 @@ components:
         period_ms:
           type: integer
           format: int64
+          minimum: 0
           default: 1000
           description: |
             Period for generating preview image sent to the ZeroMQ interface in milliseconds. Default is 1 second. 

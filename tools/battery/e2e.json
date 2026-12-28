@@ -21,7 +21,7 @@
   {"name": "azint_with_a_gap", "args": ["--mode", "azint", "-s", "190", "-e", "210", "ASP0887_09_0114_master.h5"], "fails": false, "says": "images are left out as a gap in the sweep", "writes": ["p_process.h5"], "files": {"ASP0887_09_0114_master.h5": "link", "ASP0887_09_0114_data_000001.h5": "link"}, "datasets": {"/entry/azint/image": [10, 1, 470]}},
   {"name": "no_merge", "args": ["--no-merge", "-e", "20", "MASTER"], "fails": false, "says": "20 images", "writes": ["p_detector.jpg", "p_detector.tiff", "p_plot.txt", "p_process.h5", "p_report.txt", "p_unmerged.mtz"]},
   {"name": "no_lattice", "args": ["-e", "20", "--spot-high-resolution", "25", "MASTER"], "fails": true, "says": "No crystal lattice was found", "writes": ["p_detector.jpg", "p_detector.tiff", "p_plot.txt", "p_process.h5", "p_report.txt"]},
-  {"name": "interrupted", "args": ["-e", "100", "MASTER"], "fails": true, "says": "rugnux", "writes": ["p_report.txt"], "interrupt_at": "Step 2", "known_defect": "a run stopped by SIGINT exits 0"}
+  {"name": "interrupted", "args": ["-e", "100", "MASTER"], "fails": true, "says": "rugnux", "writes": ["p_report.txt"], "interrupt_at": "Step 2"}
  ],
  "steps": {
   "rot": {

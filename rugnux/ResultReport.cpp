@@ -3875,15 +3875,15 @@ ReportDocument BuildReportDocument(const std::string &output_prefix,
 
         const auto &o = result.merge_statistics.overall;
         const std::string group = result.space_group ? result.space_group->xhm() : std::string("P 1");
-        if (no_lattice && result.images_processed == 0)
+        if (result.cancelled)
+            doc.verdict_text = fmt::format(
+                    "The run was cancelled after {} images - these results describe an incomplete sweep.",
+                    result.images_processed);
+        else if (no_lattice && result.images_processed == 0)
             doc.verdict_text = "No crystal lattice was found in these frames; nothing was integrated or merged.";
         else if (no_lattice)
             doc.verdict_text = fmt::format(
                     "No crystal lattice was determined from {} images; nothing was integrated or merged.",
-                    result.images_processed);
-        else if (result.cancelled)
-            doc.verdict_text = fmt::format(
-                    "The run was cancelled after {} images - these results describe an incomplete sweep.",
                     result.images_processed);
         else if (!merged)
             doc.verdict_text = fmt::format(

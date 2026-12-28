@@ -956,6 +956,45 @@ TEST_CASE("JFJochReceiverTest_PacketLost_Raw", "[JFJochReceiver]") {
     REQUIRE(receiver_out.status.images_sent == x.GetImageNum());
 }
 
+// Module 1 misses one frame of two of image 1 and both of image 2: there it is written as not collected, and module 0
+// keeps its own counts
+TEST_CASE("JFJochReceiverTest_FrameLost_Summation_CPU", "[JFJochReceiver]") {
+    const int64_t image_number = GENERATE(0, 1, 2);
+
+    DiffractionExperiment x(DetJF(2));
+    x.NumTriggers(1).UseInternalPacketGenerator(false).ImagesPerTrigger(3).IncidentEnergy_keV(12.4)
+            .Summation(2).CPUSummation(true).Compression(CompressionAlgorithm::NO_COMPRESSION)
+            .GeometryTransformation(false);
+
+    std::vector<uint16_t> frame_in(RAW_MODULE_SIZE, 7);
+    auto test = std::make_unique<MockAcquisitionDevice>(0, 64);
+    for (int frame = 0; frame < 6; frame++) {
+        test->SetOutput(frame, 0, *OutputWithPixels(frame_in.data()));
+        test->SetOutput(frame, 1, *OutputWithPixels(frame_in.data()));
+        test->CreateJFPackets(x, frame + 1, 1, 0, nullptr);
+        if (frame < 3)
+            test->CreateJFPackets(x, frame + 1, 1, 1, nullptr);
+    }
+    test->CreateFinalPacket(x);
+    AcquisitionDeviceGroup aq_devices;
+    aq_devices.Add(std::move(test));
+
+    Logger logger("JFJochReceiverTest_FrameLost_Summation_CPU");
+    JFCalibration calib(x);
+    PixelMask pixel_mask(x);
+    TestImagePusher pusher(image_number);
+    JFJochReceiverService service(aq_devices, logger, pusher);
+    service.NumThreads(4);
+    service.Start(x, pixel_mask, &calib);
+    service.Stop();
+
+    const auto image = pusher.GetImage();
+    REQUIRE(image.size() == 2 * RAW_MODULE_SIZE * sizeof(int32_t));
+    const auto pixels = reinterpret_cast<const int32_t *>(image.data());
+    CHECK(pixels[1000] == 14);
+    CHECK(pixels[RAW_MODULE_SIZE + 1000] == (image_number == 0 ? 14 : INT32_MIN));
+}
+
 TEST_CASE("JFJochReceiverTest_Cancel", "[JFJochReceiver]") {
     DiffractionExperiment x(DetJF(2));
     const uint16_t nthreads = 4;

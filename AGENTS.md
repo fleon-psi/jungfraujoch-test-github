@@ -67,9 +67,9 @@ Key CMake options:
 - `JFJOCH_MACOS_SIGNING_IDENTITY` (empty = ad-hoc) - SHA-1 of the Developer ID cert for the viewer.
 - `JFJOCH_INSTALL_DRIVER_SOURCE` (OFF) - install the PCIe driver source for DKMS/RPM.
 
-**`-march` and LTO are deliberately not set in CMakeLists**, so a site picks its own. CI passes `-march`
-(`.gitea/workflows/build_and_test.yml`): x86-64 Linux gets `-march=x86-64-v3`, the aarch64
-cross build none, MSVC `/arch:AVX`. CI uses no LTO (~2% wall clock for nearly half of the build time).
+**`-march` and LTO are deliberately not set in CMakeLists**, so a site picks its own. CI passes them
+(`.gitea/workflows/build_and_test.yml`): x86-64 Linux gets `-march=x86-64-v3 -flto=auto`, the aarch64
+cross build neither, MSVC `/arch:AVX`. LTO stays CI-only (~1.5% wall clock, ~3x incremental rebuild).
 **When profiling CPU-side code, pass the CI `-march`**: a plain Release build is a baseline binary and
 its CPU/Eigen phases (first-pass indexing, scaling/merging) run ~26% slower, with misleading hot spots
 (e.g. Eigen `round` falls back to libm below SSE4.1):

@@ -22,7 +22,8 @@ failure is logged as a warning and the run finishes normally.
 determine (`CANNOT_DETERMINE`) or warned about is in the report — and non-zero when the run
 stopped: unreadable input, an image selection (`-s`/`-e`/`-t`) that leaves no image, no usable
 lattice, a `-S` group the indexed lattice cannot host, an indexer that could not run, a joint merge of
-several sweeps too large for the machine's memory. The reason goes to the terminal, and the report may not exist in that
+several sweeps too large for the machine's memory. A run interrupted with Ctrl+C (SIGINT) exits 130; its
+report says that it was cancelled. The reason goes to the terminal, and the report may not exist in that
 case — so a script branches on the exit status first and greps the report second.
 
 ## Format

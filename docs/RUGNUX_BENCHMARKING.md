@@ -444,8 +444,8 @@ compared.
 
 ### Build like CI
 
-The build system sets no `-march`, so that each site can choose. CI and the released
-binaries are built with `-march=x86-64-v3` on Linux x86 and `/arch:AVX` with MSVC on
+The build system sets no `-march` and no LTO, so that each site can choose. CI and the released
+binaries are built with `-march=x86-64-v3 -flto=auto` on Linux x86 and `/arch:AVX` with MSVC on
 Windows. A plain `cmake -DCMAKE_BUILD_TYPE=Release` build is a baseline binary that nobody ships. GPU
 work runs at the same speed in it, but the CPU-bound phases (first-pass indexing, scaling and
 merging) are **about 26% slower**. A profile of that build also points at the wrong code: Eigen has

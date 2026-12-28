@@ -24,30 +24,16 @@
 #include "../common/JFJochMessages.h"
 
 namespace {
-    // Error flags of the XDS plugin interface
-    constexpr int CANNOT_OPEN_FRAME = -2; // there is no such image
-
     class PluginError : public std::runtime_error {
         int err_code;
     public:
         PluginError(int code, const std::string &message) : std::runtime_error(message), err_code(code) {}
-        int Code() const { return err_code; }
     };
 
     std::shared_mutex plugin_mutex;
     std::unique_ptr<HDF5ReadOnlyFile> hdf5_file;
     FileWriterFormat format = FileWriterFormat::NoFile;
-
-    // NXmxLegacy: where the frames (counted from 1) of each data file are in the run. Not to be computed from
-    // the length of the first file: Jungfraujoch up to 1.0.2 ended a data file at the last image that arrived,
-    // and wrote none if no image did.
-    struct LegacyFile {
-        std::string dataset;
-        int64_t first_frame;
-        int64_t frames;
-    };
-    std::vector<LegacyFile> legacy_files;
-
+    uint64_t images_per_file = 0;
     size_t image_size_x, image_size_y;
     float pixel_size_x, pixel_size_y;
     size_t total_image_number;
@@ -80,39 +66,16 @@ namespace {
         }
     }
 
-    void LoadLegacyFiles() {
-        legacy_files.clear();
-        int64_t next_frame = 1;
-        for (int i = 1; ; i++) {
-            char name[255];
-            snprintf(name, sizeof(name), "/entry/data/data_%06d", i);
-
-            if (!hdf5_file->Exists(name)) {
-                if (hdf5_file->IsExternalLink(name))
-                    continue; // the data file is missing
-                break;
-            }
-            HDF5DataSet data(*hdf5_file, name);
-            const auto dim = HDF5DataSpace(data).GetDimensions();
-            if (dim.size() != 3)
-                throw PluginError(-1, "Wrong dimension of " + std::string(name));
-            if (data.AttrExists("image_nr_low"))
-                next_frame = data.ReadAttrInt("image_nr_low");
-            legacy_files.push_back({name, next_frame, static_cast<int64_t>(dim[0])});
-            next_frame += dim[0];
-        }
-    }
-
     void LoadDataset() {
-        std::string dataset_name = "/entry/data/data";
-        if (hdf5_file->Exists(dataset_name)) {
+        std::string dataset_name;
+        if (hdf5_file->Exists("/entry/data/data")) {
             format = FileWriterFormat::NXmxVDS;
-        } else {
+            dataset_name = "/entry/data/data";
+        } else if (hdf5_file->Exists("/entry/data/data_000001")) {
             format = FileWriterFormat::NXmxLegacy;
-            LoadLegacyFiles();
-            if (legacy_files.empty())
-                throw PluginError(-1, "Could not locate detector dataset");
-            dataset_name = legacy_files.front().dataset;
+            dataset_name = "/entry/data/data_000001";
+        } else {
+            throw PluginError(-1, "Could not locate detector dataset");
         }
 
         HDF5DataSet data(*hdf5_file, dataset_name);
@@ -124,15 +87,27 @@ namespace {
             throw PluginError(-1, "Wrong dimension of /entry/data/data");
         image_size_x = dim[2];
         image_size_y = dim[1];
+        images_per_file = dim[0];
         total_image_number = dim[0];
 
         if (format == FileWriterFormat::NXmxLegacy) {
-            for (const auto &file: legacy_files) {
-                const auto leg_dims = hdf5_file->GetDimension(file.dataset);
-                if (leg_dims[2] != image_size_x || leg_dims[1] != image_size_y)
-                    throw PluginError(-1, "Image size of " + file.dataset + " does not match");
+            int dataset = 2;
+            while (dataset < 100000) {
+                char name[255];
+                snprintf(name, sizeof(name), "/entry/data/data_%06d", dataset);
+
+                if (!hdf5_file->Exists(name))
+                    break;
+                auto leg_dims = hdf5_file->GetDimension(name);
+                if (leg_dims.size() != 3)
+                    throw PluginError(-1, "Wrong dimension of " + std::string(name));
+                if (leg_dims[2] != image_size_x)
+                    throw PluginError(-1, "Image size of " + std::string(name) + " does not match");
+                if (leg_dims[1] != image_size_y)
+                    throw PluginError(-1, "Image size of " + std::string(name) + " does not match");
+                total_image_number += leg_dims[0];
+                dataset++;
             }
-            total_image_number = legacy_files.back().first_frame + legacy_files.back().frames - 1;
         }
 
         if (!datatype.IsInteger())
@@ -267,14 +242,11 @@ void plugin_get_data(int *frame_number, int *nx, int *ny, int *data_array,
             hsize_t image_id;
 
             if (format == FileWriterFormat::NXmxLegacy) {
-                const auto file = std::find_if(legacy_files.begin(), legacy_files.end(), [&](const LegacyFile &f) {
-                    return *frame_number >= f.first_frame && *frame_number < f.first_frame + f.frames;
-                });
-                if (file == legacy_files.end())
-                    throw PluginError(CANNOT_OPEN_FRAME,
-                                      "Frame " + std::to_string(*frame_number) + " is not in any data file");
-                dataset_name = file->dataset;
-                image_id = *frame_number - file->first_frame;
+                char str[256];
+                size_t dataset_index = (*frame_number - 1) / images_per_file + 1;
+                snprintf(str, sizeof(str), "/entry/data/data_%06ld", dataset_index);
+                dataset_name = std::string(str);
+                image_id = (*frame_number - 1) % images_per_file;
             } else {
                 dataset_name = "/entry/data/data";
                 image_id = *frame_number - 1;
@@ -292,9 +264,6 @@ void plugin_get_data(int *frame_number, int *nx, int *ny, int *data_array,
                 && (chunk_size[1] == image_size_y)
                 && (chunk_size[2] == image_size_x)
                 && dcpl.ChunkDecodedHere()) {
-                if (!dataset.ChunkWritten(start))
-                    throw PluginError(CANNOT_OPEN_FRAME,
-                                      "Frame " + std::to_string(*frame_number) + " was not recorded");
                 dataset.ReadDirectChunk(tmp, start);
                 algorithm = dcpl.GetCompression();
             } else {
@@ -315,9 +284,6 @@ void plugin_get_data(int *frame_number, int *nx, int *ny, int *data_array,
             ConvertToIntAndMask(tmp, data_array);
         }
         *error_flag = 0;
-    } catch (PluginError &e) {
-        std::cerr << e.what() << std::endl;
-        *error_flag = e.Code();
     } catch (std::exception &e) {
         std::cerr << e.what() << std::endl;
         *error_flag = -1;
@@ -331,7 +297,7 @@ void plugin_close(int *error_flag) {
         one_byte_mask.clear();
         total_image_number = 0;
         format = FileWriterFormat::NoFile;
-        legacy_files.clear();
+        images_per_file = 0;
         image_size_x = 0;
         image_size_y = 0;
         pixel_size_x = 0;

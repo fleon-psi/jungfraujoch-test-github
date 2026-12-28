@@ -105,18 +105,22 @@ Its chunk is not written and takes no space:
 
 | Format | What a reader finds for a lost image |
 |--------|--------------------------------------|
-| **NXmxLegacy** | Every data file but the last of the run holds `images_per_file` images, whichever of them arrived, and `image_nr_low`/`image_nr_high` state that range. Read through HDF5, a lost image is all error marker; a program that reads chunks directly finds a chunk of size zero. A data file none of whose images arrived is written too, with no image in it. |
-| **NXmxVDS** | The same data files, except that one none of whose images arrived is not written. Through the virtual dataset a lost image is all error marker in both cases. |
+| **NXmxLegacy** | Every data file but the last of the run holds `images_per_file` images, whichever of them arrived, and `image_nr_low`/`image_nr_high` state that range. Read through HDF5, a lost image is all error marker; a program that reads chunks directly finds a chunk of size zero. |
+| **NXmxVDS** | The same data files. Through the virtual dataset a lost image is all error marker. |
 | **NXmxIntegrated** | A single dataset as long as the run; a lost image is all error marker, or a chunk of size zero. |
 
 Rugnux and the viewer take a lost image for a gap, as an image of a missing data file.
 
-Files written by Jungfraujoch up to 1.0.2 differ. There a data file ends at the last image that arrived,
-so it can be shorter than `images_per_file`; one with no image is not there in `NXmxLegacy` either, though
-the master links to it; and the content of a lost image is undefined (in practice often zero). In such
-files take the place of an image from `image_nr_low` of its data file, not from the lengths of the files
-before it. An empty data file is also not written if the images come from a `jfjoch_broker` of these
-versions.
+A data file none of whose images arrived is not written. Through the virtual dataset of `NXmxVDS` its
+images are all error marker. In `NXmxLegacy` the master links to a file that is not there: Rugnux and the
+viewer take its images for a gap, or start the sweep after them if it is the first file and end it before
+them if it is the last. For the XDS plugins see
+[Integration with MX data processing software](SOFTWARE_INTEGRATION.md).
+
+This holds for files written by Jungfraujoch 1.1.0 or later. In files of earlier versions a data file ends
+at the last image that arrived, so it can be shorter than `images_per_file`, and the content of a lost
+image is undefined (in practice often zero). There take the place of an image from `image_nr_low` of its
+data file, not from the lengths of the files before it.
 
 > **Signed images and the Neggia XDS plugin.** Neggia dispatches on the size of the pixel in bytes
 > and always casts to an unsigned type, consulting the signedness of the data only for the pixel
