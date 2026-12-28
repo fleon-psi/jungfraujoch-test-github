@@ -22,8 +22,8 @@ link .zip "rugnux-$version-win64-cuda13.zip";               rugnux_windows=$link
 link .tgz "rugnux-$version-macos-arm64-cpu.tgz";            rugnux_macos=$link
 link .rpm "rugnux-$version-1.el8.x86_64.rpm";               rugnux_rpm=$link
 link .deb "rugnux_${version}_amd64.deb";                    rugnux_deb=$link
-link "x86-64 .tgz" "rugnux-$version-linux-x86_64-cuda12.tgz";   rugnux_x86=$link
-link "ARM64 .tgz" "rugnux-$version-linux-aarch64-cuda12.tgz";   rugnux_arm=$link
+link .tgz "rugnux-$version-linux-x86_64-cuda12.tgz";       rugnux_x86=$link
+link .tgz "rugnux-$version-linux-aarch64-cuda12.tgz";      rugnux_arm=$link
 link .rpm "jfjoch-$version-1.el8.x86_64.rpm";               server_rpm=$link
 link .deb "jfjoch_${version}_amd64.deb";                    server_deb=$link
 link .rpm "jfjoch-writer-$version-1.el8.x86_64.rpm";        writer_rpm=$link
@@ -35,21 +35,26 @@ link .tgz "jfjoch_xds_plugin-$version-linux-x86_64.tgz";    xds_tgz=$link
 cat <<END
 ## Downloads
 
-### Viewing and processing data
+**Jungfraujoch Viewer** shows images and processes them; **rugnux** processes data on the command line.
 
-| | Windows | macOS (Apple Silicon) | Red Hat, Rocky, Alma | Debian, Ubuntu | Linux without installing |
-|---|---|---|---|---|---|
-| **Jungfraujoch Viewer**: look at images and process them | $viewer_windows | $viewer_macos | $viewer_rpm | $viewer_deb | $viewer_tgz |
-| **rugnux**: process data on the command line | $rugnux_windows | $rugnux_macos | $rugnux_rpm | $rugnux_deb | $rugnux_x86, $rugnux_arm |
-| **XDS plugin**: read HDF5 files with XDS | | | | | $xds_tgz |
+| | Viewer | rugnux |
+|---|---|---|
+| Windows | $viewer_windows | $rugnux_windows |
+| macOS (Apple Silicon) | $viewer_macos | $rugnux_macos |
+| Linux x86-64, any distribution | $viewer_tgz | $rugnux_x86 |
+| Linux ARM64, any distribution | | $rugnux_arm |
+| Red Hat, Rocky, Alma | $viewer_rpm | $rugnux_rpm |
+| Debian, Ubuntu | $viewer_deb | $rugnux_deb |
 
-### At the beamline
+XDS plugin to read HDF5 files, Linux x86-64: $xds_tgz
+
+**At the beamline**
 
 | | Red Hat, Rocky, Alma | Debian, Ubuntu |
 |---|---|---|
-| **Jungfraujoch server** | $server_rpm | $server_deb |
-| **File writer** | $writer_rpm | $writer_deb |
-| **Driver for the FPGA card** | $driver_rpm | $driver_deb |
+| Jungfraujoch server | $server_rpm | $server_deb |
+| File writer | $writer_rpm | $writer_deb |
+| Driver for the FPGA card | $driver_rpm | $driver_deb |
 
 Python client: \`pip install jfjoch-client\`
 
