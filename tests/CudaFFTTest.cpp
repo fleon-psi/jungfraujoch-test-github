@@ -4,8 +4,6 @@
 #include <catch2/catch_all.hpp>
 #include "../common/CUDAWrapper.h"
 
-#ifdef JFJOCH_USE_CUDA
-
 #include <array>
 #include <cmath>
 #include <complex>
@@ -14,14 +12,17 @@
 
 #include "../common/CpuFFT.h"
 #include "../common/CudaFFT.h"
+#include "GpuParity.h"
 
 namespace {
+
+constexpr double FFT_ERROR = 3e-6;
 
 // The largest difference of `a` from `b`, relative to the RMS of `b`.
 double LargestError(const std::vector<float> &a, const std::vector<float> &b) {
     double largest = 0, sum = 0;
     for (size_t i = 0; i < a.size(); i++) {
-        largest = std::max(largest, std::abs(static_cast<double>(a[i]) - b[i]));
+        largest = Larger(largest, std::abs(static_cast<double>(a[i]) - b[i]));
         sum += static_cast<double>(b[i]) * b[i];
     }
     return largest / std::sqrt(sum / b.size());
@@ -42,9 +43,7 @@ std::vector<float> OnDevice(const std::vector<float> &in, size_t out_size, cudaS
 
 // Every radix, odd and even rows, columns in one and in two steps, batches and transforms in place: as CpuFFT's
 // to rounding, and the same bits every time.
-TEST_CASE("CudaFFT_AsCpuFFT", "[CudaFFT]") {
-    if (get_gpu_count() == 0)
-        SKIP("No CUDA GPU present");
+TEST_CASE("CudaFFT_AsCpuFFT", "[gpu][CudaFFT]") {
     const auto [n, batch] = GENERATE(table<std::vector<int>, int>({
         {{1}, 3}, {{2}, 3}, {{3}, 3}, {{4}, 3}, {{15}, 5}, {{1000}, 7},
         {{2187}, 33}, {{3150}, 100}, {{8192}, 5}, {{12250}, 2}, {{7203}, 3}, {{15000}, 3}, {{16384}, 2},
@@ -72,7 +71,7 @@ TEST_CASE("CudaFFT_AsCpuFFT", "[CudaFFT]") {
     CudaFFTPlan forward({.n = n, .type = CudaFFTType::R2C, .batch = batch}, stream);
     const auto r2c = [&](float *in, float *out) { return forward.R2C(in, reinterpret_cast<float2 *>(out)); };
     const std::vector<float> d_spectrum = OnDevice(real, spectrum.size(), stream, r2c);
-    CHECK(LargestError(d_spectrum, spectrum) < 3e-6);
+    CHECK_PARITY("GPU FFT", "forward transform, largest difference over the rms", LargestError(d_spectrum, spectrum), FFT_ERROR);
     CHECK(d_spectrum == OnDevice(real, spectrum.size(), stream, r2c));
 
     CudaFFTPlan backward({.n = n, .type = CudaFFTType::C2R, .batch = batch}, stream);
@@ -81,7 +80,7 @@ TEST_CASE("CudaFFT_AsCpuFFT", "[CudaFFT]") {
     });
     std::vector<float> in = spectrum;
     cpu_fft::C2R(shape, axes, reinterpret_cast<std::complex<float> *>(in.data()), back.data());
-    CHECK(LargestError(d_real, back) < 3e-6);
+    CHECK_PARITY("GPU FFT", "backward transform, largest difference over the rms", LargestError(d_real, back), FFT_ERROR);
 
     std::vector<float> padded_real(rows * row);
     for (size_t r = 0; r < rows; r++)
@@ -105,9 +104,7 @@ TEST_CASE("CudaFFT_AsCpuFFT", "[CudaFFT]") {
 
 // A corner of the real array, with the rest zero or not wanted: the same bits as the whole array gives. The real array
 // is the work area of both transforms, long enough for it.
-TEST_CASE("CudaFFT_Corner", "[CudaFFT]") {
-    if (get_gpu_count() == 0)
-        SKIP("No CUDA GPU present");
+TEST_CASE("CudaFFT_Corner", "[gpu][CudaFFT]") {
     const auto [n, corner] = GENERATE(table<std::vector<int>, std::vector<int>>({
         {{36, 40}, {17, 19}}, {{36, 40}, {35, 38}}, {{49, 35}, {20, 11}}, {{1050, 1024}, {520, 501}}, {{1029, 60}, {1000, 60}}}));
     CAPTURE(n, corner);
@@ -146,9 +143,7 @@ TEST_CASE("CudaFFT_Corner", "[CudaFFT]") {
 }
 
 // Of a sphere of coefficients: the same bits as the whole transform gives where they count, forward and backward.
-TEST_CASE("CudaFFT_Counting", "[CudaFFT]") {
-    if (get_gpu_count() == 0)
-        SKIP("No CUDA GPU present");
+TEST_CASE("CudaFFT_Counting", "[gpu][CudaFFT]") {
     const std::vector<int> n = GENERATE(std::vector<int>{36, 40, 54}, std::vector<int>{45, 28, 35},
                                         std::vector<int>{1, 60, 48}, std::vector<int>{64, 1, 2},
                                         std::vector<int>{2, 2, 1},
@@ -200,16 +195,10 @@ TEST_CASE("CudaFFT_Counting", "[CudaFFT]") {
     CHECK(backward(whole_back) == backward(some_back));
 }
 
-TEST_CASE("CudaFFT_RefusesOtherLengths", "[CudaFFT]") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping CudaFFT_RefusesOtherLengths");
-        return;
-    }
+TEST_CASE("CudaFFT_RefusesOtherLengths", "[gpu][CudaFFT]") {
     CHECK_NOTHROW(CudaFFTPlan({.n = {CUDA_FFT_MAX_ROW}}));
     CHECK_THROWS(CudaFFTPlan({.n = {CUDA_FFT_MAX_ROW + 1}}));
     CHECK_THROWS(CudaFFTPlan({.n = {16464}}));
     CHECK_THROWS(CudaFFTPlan({.n = {3142}}));
     CHECK_THROWS(CudaFFTPlan({.n = {11, 16}}));
 }
-
-#endif

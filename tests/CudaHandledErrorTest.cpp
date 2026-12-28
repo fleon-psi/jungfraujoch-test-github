@@ -4,8 +4,6 @@
 #include <catch2/catch_all.hpp>
 #include "../common/CUDAWrapper.h"
 
-#ifdef JFJOCH_USE_CUDA
-
 #include <cuda_runtime.h>
 #include <limits>
 
@@ -24,9 +22,7 @@
 // one hands its error to the next cudaGetLastError() in the code that followed, which is the check
 // after a kernel launch. That is how a broker logged a raw "out of memory" over an image whose
 // buffers were all allocated. cuda_clear_error() is what a handled failure discharges it with.
-TEST_CASE("CudaDevicePtr_FailedAllocationLeavesErrorUntilCleared", "[CUDAMemHelpers]") {
-    if (get_gpu_count() == 0)
-        SKIP("No CUDA GPU present");
+TEST_CASE("CudaDevicePtr_FailedAllocationLeavesErrorUntilCleared", "[gpu][CudaMemory]") {
 
     cuda_clear_error();
     // Said as what it is, not as a bare CUDA status.
@@ -44,9 +40,7 @@ TEST_CASE("CudaDevicePtr_FailedAllocationLeavesErrorUntilCleared", "[CUDAMemHelp
 // The device decoder is allowed to fail - the host decompresses instead - but the host route runs
 // kernels of its own and checks cudaGetLastError() after them. An image must come out of that
 // whole, and with nothing left behind for the next one.
-TEST_CASE("MXAnalysis_HandledDeviceDecodeFailureLeavesNoError", "[CUDAMemHelpers]") {
-    if (get_gpu_count() == 0)
-        SKIP("No CUDA GPU present");
+TEST_CASE("MXAnalysis_HandledDeviceDecodeFailureLeavesNoError", "[gpu][CudaMemory]") {
 
     constexpr size_t width = 1030, height = 1064;
 
@@ -83,5 +77,3 @@ TEST_CASE("MXAnalysis_HandledDeviceDecodeFailureLeavesNoError", "[CUDAMemHelpers
     REQUIRE_NOTHROW(analysis.Analyze(message, profile, settings));
     CHECK(cudaGetLastError() == cudaSuccess);
 }
-
-#endif

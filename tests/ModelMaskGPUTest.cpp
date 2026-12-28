@@ -4,8 +4,6 @@
 #include <catch2/catch_all.hpp>
 #include "../common/CUDAWrapper.h"
 
-#ifdef JFJOCH_USE_CUDA
-
 #include <cmath>
 #include <cstring>
 #include <random>
@@ -19,6 +17,7 @@
 
 #include "../image_analysis/structure_refinement/ModelGrid.h"
 #include "../image_analysis/structure_refinement/ModelMaskGPU.h"
+#include "GpuParity.h"
 
 namespace {
 
@@ -133,9 +132,7 @@ double DistanceToMaskEdge(const gemmi::Grid<float> &grid, const std::vector<Mode
 // the island step alone against gemmi's on gemmi's own pre-island mask (exact), and three repeats bit
 // for bit. The masking itself may differ from gemmi only at points that sit at an atom's radius, where
 // the float distance rounds the other way.
-TEST_CASE("ModelMaskGPU_MatchesGemmi", "[ModelValidation][gpu]") {
-    if (get_gpu_count() == 0)
-        SKIP("No GPU");
+TEST_CASE("ModelMaskGPU_MatchesGemmi", "[gpu][ModelMask]") {
     CudaStream stream;
     bool any_islands = false, any_odd_size = false;
     for (const char *cryst : kCrysts) {
@@ -175,7 +172,7 @@ TEST_CASE("ModelMaskGPU_MatchesGemmi", "[ModelValidation][gpu]") {
             mask.RemoveIslands(mask_d);
             REQUIRE(cudaMemcpyAsync(out.data(), mask_d, n * sizeof(float), cudaMemcpyDeviceToHost, stream) == cudaSuccess);
             REQUIRE(cudaStreamSynchronize(stream) == cudaSuccess);
-            CHECK(std::memcmp(out.data(), ref.data.data(), n * sizeof(float)) == 0);
+            CHECK_PARITY("Solvent mask", "grid points that differ, islands and shrink on one grid", DifferingBits(out, ref.data), 0);
 
             for (int repeat = 0; repeat < 3; repeat++) {
                 mask.Compute(atoms_d, static_cast<int>(atoms.size()), mask_d);
@@ -193,7 +190,7 @@ TEST_CASE("ModelMaskGPU_MatchesGemmi", "[ModelValidation][gpu]") {
                         }
                     INFO(sg->hm << " d " << d_min << " grid " << ref.nu << "x" << ref.nv << "x" << ref.nw
                                 << " islands " << islands << ": " << differ << " points differ");
-                    CHECK(differ <= 15 * n / 10000000 + 1);
+                    CHECK_PARITY("Solvent mask", "grid points at an atom's radius that differ, per 1e7", (differ - 1.0) * 1e7 / n, 15);
                 } else
                     CHECK(std::memcmp(out.data(), first.data(), n * sizeof(float)) == 0);
             }
@@ -207,9 +204,7 @@ TEST_CASE("ModelMaskGPU_MatchesGemmi", "[ModelValidation][gpu]") {
 // step, is exact; the whole mask may differ from gemmi's only where the masking does (points at an atom's
 // radius) and at the neighbours the shrink then treats differently - measured, it does not differ at
 // all here - and is the same bits twice.
-TEST_CASE("ModelMaskGPU_ShrinkMatchesGemmi", "[ModelValidation][gpu]") {
-    if (get_gpu_count() == 0)
-        SKIP("No GPU");
+TEST_CASE("ModelMaskGPU_ShrinkMatchesGemmi", "[gpu][ModelMask]") {
     CudaStream stream;
     // The five groups at 1.5 A, and a strongly oblique monoclinic cell at 3.5 A, where the planes of the
     // grid along a and c are closer than r_shrink although its steps along the axes are not.
@@ -245,7 +240,7 @@ TEST_CASE("ModelMaskGPU_ShrinkMatchesGemmi", "[ModelValidation][gpu]") {
         mask.Shrink(mask_d);
         REQUIRE(cudaMemcpyAsync(out.data(), mask_d, n * sizeof(float), cudaMemcpyDeviceToHost, stream) == cudaSuccess);
         REQUIRE(cudaStreamSynchronize(stream) == cudaSuccess);
-        CHECK(std::memcmp(out.data(), ref.data.data(), n * sizeof(float)) == 0);
+        CHECK_PARITY("Solvent mask", "grid points that differ, islands and shrink on one grid", DifferingBits(out, ref.data), 0);
 
         for (int repeat = 0; repeat < 2; repeat++) {
             mask.Compute(atoms_d, static_cast<int>(atoms.size()), mask_d);
@@ -263,5 +258,3 @@ TEST_CASE("ModelMaskGPU_ShrinkMatchesGemmi", "[ModelValidation][gpu]") {
         }
     }
 }
-
-#endif

@@ -4,8 +4,6 @@
 #include <catch2/catch_all.hpp>
 #include "../common/CUDAWrapper.h"
 
-#ifdef JFJOCH_USE_CUDA
-
 #include <cstring>
 #include <atomic>
 #include <random>
@@ -18,6 +16,7 @@
 #include "../image_analysis/image_preprocessing/ImagePreprocessorCPU.h"
 #include "../image_analysis/image_preprocessing/ImagePreprocessorGPU.h"
 #include "../image_analysis/image_preprocessing/ImagePreprocessorBufferGPU.h"
+#include "GpuParity.h"
 
 // The miniCBF and marCCD frames reach the GPU as their files store them, and the device has to turn
 // them into exactly the int32 image the host decoder would have: the same pixels, the same refusal of
@@ -91,9 +90,7 @@ bool SameStats(const ImageStatistics &a, const ImageStatistics &b) {
 
 }  // namespace
 
-TEST_CASE("CBFDecoderGPU_MatchesHost", "[ImagePreprocessorGPU]") {
-    if (get_gpu_count() == 0)
-        SKIP("No CUDA GPU present");
+TEST_CASE("CBFDecoderGPU_MatchesHost", "[gpu][ImagePreprocessor]") {
 
     auto stream = std::make_shared<CudaStream>();
     CBFDecoderGPU decoder(stream);
@@ -109,13 +106,11 @@ TEST_CASE("CBFDecoderGPU_MatchesHost", "[ImagePreprocessorGPU]") {
         DecodeCBFByteOffset(bytes.data(), bytes.size(), host.data(), host.size());
         REQUIRE(host == pixels);
         INFO(nx << " x " << ny);
-        CHECK(DecodeOnDevice(bytes, nx, ny, decoder, *stream) == host);
+        CHECK_PARITY("CBF decoder", "pixels that differ", DifferingBits(DecodeOnDevice(bytes, nx, ny, decoder, *stream), host), 0);
     }
 }
 
-TEST_CASE("CBFDecoderGPU_ShortStreamIsRefused", "[ImagePreprocessorGPU]") {
-    if (get_gpu_count() == 0)
-        SKIP("No CUDA GPU present");
+TEST_CASE("CBFDecoderGPU_ShortStreamIsRefused", "[gpu][ImagePreprocessor]") {
 
     auto stream = std::make_shared<CudaStream>();
     CBFDecoderGPU decoder(stream);
@@ -137,9 +132,7 @@ TEST_CASE("CBFDecoderGPU_ShortStreamIsRefused", "[ImagePreprocessorGPU]") {
 // Through the preprocessor, as the image loop calls it: the stored encodings against the CPU
 // preprocessor fed what the host decodes them to. The marCCD frame carries 65535, its saturation
 // marker, which a Uint16 image would call an error pixel - widened to int32 it is saturated.
-TEST_CASE("ImagePreprocessorGPU_StoredEncodingsMatchCPU", "[ImagePreprocessorGPU]") {
-    if (get_gpu_count() == 0)
-        SKIP("No CUDA GPU present");
+TEST_CASE("ImagePreprocessorGPU_StoredEncodingsMatchCPU", "[gpu][ImagePreprocessor]") {
 
     DetectorSetup detector = DetJF4M();
     detector.SaturationLimit(65535);
@@ -182,16 +175,14 @@ TEST_CASE("ImagePreprocessorGPU_StoredEncodingsMatchCPU", "[ImagePreprocessorGPU
         size_t ndiff = 0;
         for (size_t i = 0; i < npixels; i++)
             ndiff += gpu_buf[i] != cpu_buf[i];
-        CHECK(ndiff == 0);
+        CHECK_PARITY("Image preprocessing", "pixels that differ", ndiff, 0);
     }
 }
 
 // The pre-scan hands the frames it kept to two consumers at once - the spot measurement and the
 // defective-pixel search - each with its own engines, so one marCCD frame is uploaded by several
 // preprocessors concurrently while each of them is also moving on to other frames.
-TEST_CASE("ImagePreprocessorGPU_SharedStoredFramesManyEngines", "[ImagePreprocessorGPU]") {
-    if (get_gpu_count() == 0)
-        SKIP("No CUDA GPU present");
+TEST_CASE("ImagePreprocessorGPU_SharedStoredFramesManyEngines", "[gpu][ImagePreprocessor]") {
 
     DetectorSetup detector = DetJF4M();
     detector.SaturationLimit(65535);
@@ -239,5 +230,3 @@ TEST_CASE("ImagePreprocessorGPU_SharedStoredFramesManyEngines", "[ImagePreproces
         t.join();
     CHECK(mismatches == 0);
 }
-
-#endif

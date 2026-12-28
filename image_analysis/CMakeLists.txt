@@ -24,6 +24,9 @@ SET(USE_CUDA OFF CACHE BOOL "Force Ceres to build without CUDA (Jungfraujoch doe
 SET(SUITESPARSE OFF CACHE BOOL "Ceres: no sparse solver is ever selected" FORCE)
 SET(LAPACK      OFF CACHE BOOL "Ceres: dense solves go through Eigen, not LAPACK" FORCE)
 SET(EIGENMETIS  OFF CACHE BOOL "Ceres: METIS ordering only applies to sparse factorization" FORCE)
+# The Schur eliminator compiled once for any block size, not again for each of some twenty fixed ones. They were
+# more than half of the time to compile Ceres; only GeometryRefiner uses the eliminator, on a small dense problem.
+SET(SCHUR_SPECIALIZATIONS OFF CACHE BOOL "Ceres: no Schur eliminators for fixed block sizes" FORCE)
 
 # Prevent MKL from being found (guarantees no MKL)
 SET(CMAKE_DISABLE_FIND_PACKAGE_MKL TRUE)

@@ -15,130 +15,12 @@
 #include "../common/CUDAWrapper.h"
 #include "../common/Logger.h"
 #include "../image_analysis/scale_merge/RotationScaleMerge.h"
+#include "RotationScaleMergeTestData.h"
 
 namespace {
 
-// A synthetic crystal measured as pre-combined fulls on several sweeps: a cubic 20 A cell, Wilson
-// intensities at B = 15 A^2 to 1.6 A, each sweep at its own scale and relative B, Poisson-like noise.
-struct SweepSpec {
-    int n_frames;
-    double scale;
-    double relative_b;                // at the sweep's first frame
-    double relative_b_end = NAN;      // at its last; NaN: the same B throughout
-    double high_res_loss = 0.0;       // the share lost at 1.6 A, from nothing at 2.4 A, linear in s^2: no B
-    double high_res_loss_end = NAN;   // the same at its last frame, linear along the frames; NaN: no change
-    double disorder = 0.0;            // the intensities no longer the crystal's: each reflection off by a
-                                      // log-normal factor of this width, its own, over the whole sweep
-};
-
-struct Synthetic {
-    std::vector<IntegrationOutcome> frames;
-    std::map<std::array<int, 3>, double> I_true;   // by the Friedel-merged index
-};
-
-constexpr double CELL = 20.0;
-
-std::array<int, 3> FriedelKey(int h, int k, int l) {
-    const std::array<int, 3> a{h, k, l}, b{-h, -k, -l};
-    return std::max(a, b);
-}
-
-Synthetic MakeSweeps(const std::vector<SweepSpec> &sweeps, uint32_t seed) {
-    std::mt19937 rng(seed);
-    std::vector<std::array<int, 3>> hkl;
-    for (int h = -12; h <= 12; ++h)
-        for (int k = -12; k <= 12; ++k)
-            for (int l = -12; l <= 12; ++l) {
-                const double d = CELL / std::sqrt(static_cast<double>(h * h + k * k + l * l));
-                if ((h || k || l) && d >= 1.6) hkl.push_back({h, k, l});
-            }
-    Synthetic out;
-    std::exponential_distribution<double> wilson(1.0);
-    for (const auto &m: hkl) {
-        const auto key = FriedelKey(m[0], m[1], m[2]);
-        if (!out.I_true.contains(key)) {
-            const double s2 = (m[0] * m[0] + m[1] * m[1] + m[2] * m[2]) / (4.0 * CELL * CELL);
-            out.I_true[key] = 2000.0 * std::exp(-2.0 * 15.0 * s2) * (0.05 + wilson(rng));
-        }
-    }
-    std::uniform_int_distribution<size_t> pick(0, hkl.size() - 1);
-    std::normal_distribution<double> noise(0.0, 1.0);
-    int frame = 0;
-    for (size_t k = 0; k < sweeps.size(); ++k) {
-        const SweepSpec &sweep = sweeps[k];
-        // Drawn from a generator of its own, so that the sweeps without disorder are what they always were.
-        std::mt19937 disorder_rng(seed + 1000 + static_cast<uint32_t>(k));
-        std::map<std::array<int, 3>, double> disorder;
-        if (sweep.disorder > 0.0)
-            for (const auto &[key, I]: out.I_true)
-                disorder[key] = std::exp(sweep.disorder * noise(disorder_rng));
-        for (int f = 0; f < sweep.n_frames; ++f, ++frame) {
-            IntegrationOutcome o;
-            o.latt = CrystalLattice(UnitCell{static_cast<float>(CELL), static_cast<float>(CELL),
-                                             static_cast<float>(CELL), 90, 90, 90});
-            for (int j = 0; j < 400; ++j) {
-                const auto &m = hkl[pick(rng)];
-                const double s2 = (m[0] * m[0] + m[1] * m[1] + m[2] * m[2]) / (4.0 * CELL * CELL);
-                const double b = std::isfinite(sweep.relative_b_end)
-                                 ? sweep.relative_b + (sweep.relative_b_end - sweep.relative_b) * f / (sweep.n_frames - 1)
-                                 : sweep.relative_b;
-                const double s2_from = 1.0 / (4.0 * 2.4 * 2.4), s2_to = 1.0 / (4.0 * 1.6 * 1.6);
-                const double loss_share = std::isfinite(sweep.high_res_loss_end)
-                                          ? sweep.high_res_loss + (sweep.high_res_loss_end - sweep.high_res_loss) * f
-                                                                  / (sweep.n_frames - 1)
-                                          : sweep.high_res_loss;
-                const double loss = loss_share * std::max(0.0, (s2 - s2_from) / (s2_to - s2_from));
-                const double expected = out.I_true.at(FriedelKey(m[0], m[1], m[2])) * sweep.scale
-                                        * std::exp(-2.0 * b * s2) * (1.0 - loss)
-                                        * (sweep.disorder > 0.0 ? disorder.at(FriedelKey(m[0], m[1], m[2])) : 1.0);
-                const double sigma = std::sqrt(expected + 20.0);
-                Reflection r{};
-                r.h = m[0]; r.k = m[1]; r.l = m[2];
-                r.image_number = static_cast<float>(frame);
-                r.d = static_cast<float>(1.0 / std::sqrt(4.0 * s2));
-                r.I = static_cast<float>(expected + sigma * noise(rng));
-                r.sigma = static_cast<float>(sigma);
-                // The combine rebuilds a full's variance as var_bkg + I: what is not the intensity's own
-                r.var_bkg = static_cast<float>(sigma * sigma - std::max(0.0, static_cast<double>(r.I)));
-                r.bkg = 20.0f;
-                r.prescaling_corr = 1.0f;
-                r.partiality = 1.0f;
-                r.zeta = 1.0f;
-                r.image_scale_corr = 1.0f;
-                r.predicted_x = 500.0f;
-                r.predicted_y = 500.0f;
-                o.reflections.push_back(r);
-            }
-            out.frames.push_back(std::move(o));
-        }
-    }
-    return out;
-}
-
-DiffractionExperiment SyntheticExperiment(bool correction_surfaces) {
-    DiffractionExperiment x;
-    x.IncidentEnergy_keV(12.4f);
-    x.Goniometer(GoniometerAxis("omega", 0.0f, 0.1f, Coord(1, 0, 0), {}));
-    x.SetUnitCell(UnitCell{static_cast<float>(CELL), static_cast<float>(CELL), static_cast<float>(CELL), 90, 90, 90});
-    ScalingSettings s;
-    s.ScaleFulls(true).CorrectionSurfaces(correction_surfaces).ResolutionCutoff(ResolutionCutoffMethod::Off);
-    x.ImportScalingSettings(s);
-    return x;
-}
-
-std::vector<SweepSegment> Segments(const std::vector<SweepSpec> &sweeps) {
-    std::vector<SweepSegment> out;
-    int32_t first = 0;
-    for (const auto &s: sweeps) {
-        out.push_back({first, s.n_frames});
-        first += s.n_frames;
-    }
-    return out;
-}
-
 RotationScaleMerge::Result Merge(Synthetic &data, const DiffractionExperiment &x,
-                                 const std::vector<SweepSegment> &segments, bool export_fulls = false,
-                                 bool *on_gpu = nullptr) {
+                                 const std::vector<SweepSegment> &segments, bool export_fulls = false) {
     Logger logger("RotationScaleMergeSegmentsTest");
     const UnitCell cell{static_cast<float>(CELL), static_cast<float>(CELL), static_cast<float>(CELL), 90, 90, 90};
     RotationScaleMerge engine(x, data.frames, cell, 20, 4, logger);
@@ -146,8 +28,6 @@ RotationScaleMerge::Result Merge(Synthetic &data, const DiffractionExperiment &x
         engine.SetSweepSegments(segments);
     engine.SetExportScaledFulls(export_fulls);
     engine.Ingest();
-    if (on_gpu)
-        *on_gpu = engine.OnGPU();
     return engine.Run(false, true, false);
 }
 
@@ -489,22 +369,12 @@ TEST_CASE("RotationScaleMerge_DecayChainsAsRecorded", "[RotationScale]") {
     // The CPU record is taken again since the CPU keeps the fulls in the order the device does (the scaled
     // fulls are listed in it) and adds the error model's bins in the device's fixed shape.
     const SweepSpec sweeps[2] = {{200, 1.0, 0.0, 10.0}, {200, 1.0, 0.0, NAN, 0.0, 1.0}};
-    const uint64_t cpu_record[2] = {18092466002296010196ULL, 3463419456798742138ULL}, gpu_5080_record[2] = {599935467793926913ULL, 775556086589262306ULL};
+    // The record is the CPU engine's, so it is the one that runs, on any machine (the GPU engine is compared with it in
+    // RotationScaleMergeGPUTest).
+    const uint64_t cpu_record[2] = {18092466002296010196ULL, 3463419456798742138ULL};
+    const ScopedHideGPUs cpu_engine;
     for (int k = 0; k < 2; ++k) {
-        auto data = MakeSweeps({sweeps[k]}, 23);
-        std::mt19937 rng(24);
-        std::uniform_real_distribution<float> azimuth(0.0f, 2.0f * static_cast<float>(M_PI));
-        for (int f = 0; f < 200; ++f)
-            for (auto &r: data.frames[f].reflections) {
-                const float phi = azimuth(rng);
-                r.predicted_x = 500.0f + 300.0f / r.d * std::cos(phi);
-                r.predicted_y = 500.0f + 300.0f / r.d * std::sin(phi);
-                if (f < 50 && r.d > 1.98f && r.d < 2.04f) {
-                    r.I += 3000.0f;
-                    r.sigma = std::sqrt(r.sigma * r.sigma + 3000.0f);
-                    r.var_bkg += 3000.0f;
-                }
-            }
+        auto data = SweepWithPowderRing(sweeps[k]);
         auto x = SyntheticExperiment(true);
         ScalingSettings s = x.GetScalingSettings();
         s.OutlierRejectNsigma(6.0);
@@ -529,16 +399,12 @@ TEST_CASE("RotationScaleMerge_DecayChainsAsRecorded", "[RotationScale]") {
             }
             return hash;
         };
-        bool on_gpu = false;
-        const auto r = Merge(data, x, {}, true, &on_gpu);
+        const auto r = Merge(data, x, {}, true);
         CHECK(r.statistics.n_observations_rejected_before_refit > 0);
         const uint64_t first = hash_of(r);
         CHECK(first == hash_of(Merge(data, x, {}, true)));
-        INFO("sweep " << k << " hash " << first << (on_gpu ? " (GPU)" : " (CPU)"));
-        if (!on_gpu)
-            CHECK(first == cpu_record[k]);
-        else if (get_gpu_description().find("RTX 5080") != std::string::npos)
-            CHECK(first == gpu_5080_record[k]);
+        INFO("sweep " << k);
+        CHECK(first == cpu_record[k]);
     }
 }
 
@@ -553,19 +419,17 @@ TEST_CASE("RotationScaleMergeSegments_SegmentsMustCoverTheFrames", "[RotationSca
 TEST_CASE("RotationScaleMergeSegments_NoSegmentsIsTheEngineAsBefore", "[RotationScale]") {
     // The same synthetic sweep merged without segments gives, to the bit, what the engine gave before
     // segments existed: FNV-1a over the merged I and sigma, recorded on the engine with the surface gauge
-    // counting observations - on the CPU, and on the GPU for the card model it was recorded on (the device path matches the host
-    // path to the bit only where every reduction does; this one carries its own, so it is checked against
-    // its own record). Re-recorded for the re-referenced decay slope: the merged I moved by at most 1.8
+    // counting observations - on the CPU engine, which is the one that runs, on any machine (the GPU engine is
+    // compared with it in RotationScaleMergeGPUTest). Re-recorded for the re-referenced decay slope: the merged I moved by at most 1.8
     // sigma (median 0.1 sigma, 4 % at most where I/sigma > 3) and sigma by at most 4 %. Re-recorded on the CPU
     // for SmoothLogScale holding the curve at its end value past the last frame with information: the smoothness
     // is cross-validated on folds of frames whose information is set to zero, and a fold at either end of the
     // sweep was extrapolated as a straight line before. The merged I moved by at most 0.06 sigma (median 0.003
-    // sigma, 0.14 % at most where I/sigma > 3) and sigma by at most 1.4 % (median 0.1 %); the GPU record did not
-    // move.
+    // sigma, 0.14 % at most where I/sigma > 3) and sigma by at most 1.4 % (median 0.1 %).
+    const ScopedHideGPUs cpu_engine;
     const std::vector<SweepSpec> sweeps{{40, 1.0, 0.0}, {40, 0.7, 3.0}};
     auto data = MakeSweeps(sweeps, 14);
-    bool on_gpu = false;
-    const auto r = Merge(data, SyntheticExperiment(true), {}, false, &on_gpu);
+    const auto r = Merge(data, SyntheticExperiment(true), {});
     uint64_t hash = 1469598103934665603ULL;
     auto mix = [&hash](float v) {
         uint32_t u;
@@ -581,10 +445,7 @@ TEST_CASE("RotationScaleMergeSegments_NoSegmentsIsTheEngineAsBefore", "[Rotation
     }
     CHECK(r.segments.empty());
     CHECK(r.merged.size() == 4106);
-    if (!on_gpu)
-        CHECK(hash == 13625375528411589612ULL);
-    else if (get_gpu_description().find("RTX 5080") != std::string::npos)
-        CHECK(hash == 13880607780786936486ULL);
+    CHECK(hash == 13625375528411589612ULL);
 }
 
 // The same data merged on 1, 3 and 16 threads give the same merged intensities to the bit.

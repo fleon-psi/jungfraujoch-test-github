@@ -38,7 +38,7 @@ void HDF5DataFilePluginROI::Write(const DataMessage &msg, uint64_t image_number)
     }
 }
 
-void HDF5DataFilePluginROI::WriteFinal(HDF5File &data_file) {
+void HDF5DataFilePluginROI::WriteFinal(HDF5File &data_file, size_t images) {
     if (roi_data.empty())
         return;
 
@@ -46,11 +46,11 @@ void HDF5DataFilePluginROI::WriteFinal(HDF5File &data_file) {
 
     for (const auto &r: roi_data) {
         HDF5Group group_roi(data_file, "/entry/roi/" + r.first);
-        group_roi.SaveVector("max", r.second.max.vec());
-        group_roi.SaveVector("sum", r.second.sum.vec());
-        group_roi.SaveVector("sum_sq", r.second.sum_sq.vec());
-        group_roi.SaveVector("npixel", r.second.npixel.vec());
-        group_roi.SaveVector("x", r.second.x.vec());
-        group_roi.SaveVector("y", r.second.y.vec());
+        group_roi.SaveVector("max", r.second.max.vec(images));
+        group_roi.SaveVector("sum", r.second.sum.vec(images));
+        group_roi.SaveVector("sum_sq", r.second.sum_sq.vec(images));
+        group_roi.SaveVector("npixel", r.second.npixel.vec(images));
+        group_roi.SaveVector("x", r.second.x.vec(images));
+        group_roi.SaveVector("y", r.second.y.vec(images));
     }
 }

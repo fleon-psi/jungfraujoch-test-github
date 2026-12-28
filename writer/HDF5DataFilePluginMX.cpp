@@ -207,7 +207,7 @@ HDF5DataFilePluginMX::SpotBlock &HDF5DataFilePluginMX::Block(uint64_t image_numb
 // Rows [block * SPOT_BLOCK_IMAGES, + SPOT_BLOCK_IMAGES) of each peak array, which grows to take them. The
 // arrays are mostly padding - an image holds far fewer spots than max_spots - so they are compressed, with
 // the same bitshuffle/LZ4 filter as the images. A chunk of 64 images keeps the read of a single image's
-// spots cheap. WriteFinal cuts them to the images written.
+// spots cheap. WriteFinal cuts them to the images of the file.
 void HDF5DataFilePluginMX::FlushBlock(uint64_t block, SpotBlock &b) {
     if (!file->Exists("/entry/MX"))
         HDF5Group(*file, "/entry/MX").NXClass("NXcollection");
@@ -248,7 +248,7 @@ void HDF5DataFilePluginMX::FlushBlock(uint64_t block, SpotBlock &b) {
     }
 }
 
-void HDF5DataFilePluginMX::WriteFinal(HDF5File &data_file) {
+void HDF5DataFilePluginMX::WriteFinal(HDF5File &data_file, size_t images) {
     if (!data_file.Exists("/entry/MX"))
         HDF5Group(data_file, "/entry/MX").NXClass("NXcollection");
 
@@ -259,65 +259,69 @@ void HDF5DataFilePluginMX::WriteFinal(HDF5File &data_file) {
         for (const char *name : {"peakXPosRaw", "peakYPosRaw", "peakTotalIntensity", "peakIceRingRes", "peakPanel",
                                  "peakH", "peakK", "peakL", "peakDistEwaldSphere", "peakIndexed", "peakLattice"})
             if (data_file.Exists(std::string("/entry/MX/") + name))
-                HDF5DataSet(data_file, std::string("/entry/MX/") + name).SetExtent({max_image_number + 1, max_spots});
-        data_file.SaveVector("/entry/MX/nPeaks", npeaks.vec());
+                HDF5DataSet(data_file, std::string("/entry/MX/") + name).SetExtent({images, max_spots});
+        data_file.SaveVector("/entry/MX/nPeaks", npeaks.vec(images));
     }
 
     if (!strong_pixel_count.empty())
-        data_file.SaveVector("/entry/MX/strongPixels", strong_pixel_count.vec());
+        data_file.SaveVector("/entry/MX/strongPixels", strong_pixel_count.vec(images));
 
     if (!spot_count_ice.empty())
-        data_file.SaveVector("/entry/MX/peakCountIceRingRes", spot_count_ice.vec());
+        data_file.SaveVector("/entry/MX/peakCountIceRingRes", spot_count_ice.vec(images));
     if (!spot_count_ice_control.empty())
-        data_file.SaveVector("/entry/MX/peakCountIceRingControl", spot_count_ice_control.vec());
+        data_file.SaveVector("/entry/MX/peakCountIceRingControl", spot_count_ice_control.vec(images));
     if (!spot_count_indexed.empty())
-        data_file.SaveVector("/entry/MX/peakCountIndexed", spot_count_indexed.vec());
+        data_file.SaveVector("/entry/MX/peakCountIndexed", spot_count_indexed.vec(images));
     if (!spot_count_low_res.empty())
-        data_file.SaveVector("/entry/MX/peakCountLowRes", spot_count_low_res.vec());
+        data_file.SaveVector("/entry/MX/peakCountLowRes", spot_count_low_res.vec(images));
     if (!spot_count_total.empty())
-        data_file.SaveVector("/entry/MX/peakCountUnfiltered", spot_count_total.vec());
+        data_file.SaveVector("/entry/MX/peakCountUnfiltered", spot_count_total.vec(images));
 
     if (!indexed.empty())
-        data_file.SaveVector("/entry/MX/imageIndexed", indexed.vec());
+        data_file.SaveVector("/entry/MX/imageIndexed", indexed.vec(images));
     if (!indexing_lattice_count.empty())
-        data_file.SaveVector("/entry/MX/indexingLatticeCount", indexing_lattice_count.vec());
-    if (!indexed_lattice.empty())
-        data_file.SaveVector("/entry/MX/latticeIndexed", indexed_lattice, {(hsize_t) (max_image_number + 1), 9})
+        data_file.SaveVector("/entry/MX/indexingLatticeCount", indexing_lattice_count.vec(images));
+    if (!indexed_lattice.empty()) {
+        indexed_lattice.resize(images * 9, NAN);
+        data_file.SaveVector("/entry/MX/latticeIndexed", indexed_lattice, {(hsize_t) images, 9})
                 ->Units("Angstrom");
-    if (!extra_lattices.empty())
+    }
+    if (!extra_lattices.empty()) {
+        extra_lattices.resize(images * max_extra_lattices * 9, NAN);
         data_file.SaveVector("/entry/MX/latticeIndexedExtra", extra_lattices,
-                             {(hsize_t) (max_image_number + 1), (hsize_t) max_extra_lattices, 9})
+                             {(hsize_t) images, (hsize_t) max_extra_lattices, 9})
                 ->Units("Angstrom");
+    }
 
     if (!bkg_estimate.empty())
-        data_file.SaveVector("/entry/MX/bkgEstimate", bkg_estimate.vec());
+        data_file.SaveVector("/entry/MX/bkgEstimate", bkg_estimate.vec(images));
     if (!ice_ring_score.empty())
-        data_file.SaveVector("/entry/MX/iceRingScore", ice_ring_score.vec());
+        data_file.SaveVector("/entry/MX/iceRingScore", ice_ring_score.vec(images));
     if (!spindle_blind_fraction.empty())
-        data_file.SaveVector("/entry/MX/spindleBlindFraction", spindle_blind_fraction.vec());
+        data_file.SaveVector("/entry/MX/spindleBlindFraction", spindle_blind_fraction.vec(images));
     if (!profile_radius.empty())
-        data_file.SaveVector("/entry/MX/profileRadius", profile_radius.vec())->Units("Angstrom^-1");
+        data_file.SaveVector("/entry/MX/profileRadius", profile_radius.vec(images))->Units("Angstrom^-1");
     if (!mosaicity_deg.empty())
-        data_file.SaveVector("/entry/MX/mosaicity", mosaicity_deg.vec())->Units("deg");
+        data_file.SaveVector("/entry/MX/mosaicity", mosaicity_deg.vec(images))->Units("deg");
     if (!b_factor.empty())
-        data_file.SaveVector("/entry/MX/bFactor", b_factor.vec())->Units("Angstrom^2");
+        data_file.SaveVector("/entry/MX/bFactor", b_factor.vec(images))->Units("Angstrom^2");
 
     if (!beam_corr_x.empty())
-        data_file.SaveVector("/entry/MX/beam_corr_x", beam_corr_x.vec())->Units("pixel");
+        data_file.SaveVector("/entry/MX/beam_corr_x", beam_corr_x.vec(images))->Units("pixel");
     if (!beam_corr_y.empty())
-        data_file.SaveVector("/entry/MX/beam_corr_y", beam_corr_y.vec())->Units("pixel");
+        data_file.SaveVector("/entry/MX/beam_corr_y", beam_corr_y.vec(images))->Units("pixel");
     if (!niggli_class.empty())
-        data_file.SaveVector("/entry/MX/niggliClass", niggli_class.vec());
+        data_file.SaveVector("/entry/MX/niggliClass", niggli_class.vec(images));
     if (!bravais_lattice.empty())
-        data_file.SaveVector("/entry/MX/bravaisLattice", bravais_lattice.vec());
+        data_file.SaveVector("/entry/MX/bravaisLattice", bravais_lattice.vec(images));
     if (!resolution_estimate.empty())
-        data_file.SaveVector("/entry/MX/resolutionEstimate", resolution_estimate.vec())->Units("Angstrom");
+        data_file.SaveVector("/entry/MX/resolutionEstimate", resolution_estimate.vec(images))->Units("Angstrom");
     if (!integrated_reflections.empty())
-        data_file.SaveVector("/entry/MX/integratedReflections", integrated_reflections.vec());
+        data_file.SaveVector("/entry/MX/integratedReflections", integrated_reflections.vec(images));
 
     if (image_scale_present) {
-        data_file.SaveVector("/entry/MX/imageScaleFactor", image_scale_factor.vec());
-        data_file.SaveVector("/entry/MX/imageScaleCC", image_scale_cc.vec());
-        data_file.SaveVector("/entry/MX/imageScaleMosaicity", image_scale_mosaicity.vec())->Units("deg");
+        data_file.SaveVector("/entry/MX/imageScaleFactor", image_scale_factor.vec(images));
+        data_file.SaveVector("/entry/MX/imageScaleCC", image_scale_cc.vec(images));
+        data_file.SaveVector("/entry/MX/imageScaleMosaicity", image_scale_mosaicity.vec(images))->Units("deg");
     }
 }

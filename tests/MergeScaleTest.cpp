@@ -19,7 +19,7 @@
 #include "../image_analysis/scale_merge/StillsPartialityModel.h"
 #include "../image_analysis/scale_merge/SublatticeRelabel.h"
 #include "gemmi/reciproc.hpp"
-
+#include "ErrorModelTestData.h"
 
 namespace {
 // The stills scaling and merging read the store (IntegrationOutcome::stills): a fixture built as full
@@ -109,7 +109,6 @@ TEST_CASE("HKLKey_pack_no_friedel") {
     CHECK(hkl_key_gen(-1,-2,-3).pack() == hkl_key_gen(-1,-2,-3).pack());
     CHECK(hkl_key_gen(-1,-2,-3).pack() != hkl_key_gen(1,-2,-3).pack());
 }
-
 
 TEST_CASE("HKLKey_sys_absence_P212121") {
     HKLKeyGenerator hkl_key_gen(false, *gemmi::find_spacegroup_by_number(19));
@@ -502,28 +501,6 @@ TEST_CASE("ResolutionCutoff_RaggedFallOffIsReadOffTheBins") {
     CHECK(*rc.d_cut > 2.30);                        // coarser than the band that correlates again
 }
 
-namespace {
-    // Samples of var = a*s2 + b^2*I2 over four decades of counting I/sigma, with counting variances
-    // spread over a factor of 100 at every intensity, and a fraction of gross outliers.
-    std::vector<ErrorModelSample> SyntheticErrorModelSamples(double a, double b, double max_snr,
-                                                             double outlier_fraction) {
-        std::mt19937 rng(7);
-        std::uniform_real_distribution<double> u(0.0, 1.0);
-        std::normal_distribution<double> z(0.0, 1.0);
-        std::vector<ErrorModelSample> out;
-        for (int i = 0; i < 200000; ++i) {
-            const double s2 = std::pow(10.0, 2.0 * u(rng));
-            const double snr = max_snr * std::pow(10.0, -4.0 * u(rng));
-            const double I2 = snr * snr * s2;
-            const double e = z(rng);
-            double dev2 = (a * s2 + b * b * I2) * e * e;
-            if (u(rng) < outlier_fraction) dev2 *= 400.0;
-            out.push_back({s2, I2, dev2, 2.0f, i / 8});   // eight mates per reflection
-        }
-        return out;
-    }
-}
-
 // The fit recovers a and b from observations whose counting variances differ widely inside every
 // intensity bin (where a ratio of bin medians does not), with 0.3% gross outliers in the pool.
 TEST_CASE("ErrorModel_RecoversAAndBThroughOutliers") {
@@ -682,34 +659,6 @@ TEST_CASE("ErrorModel_BootstrapIntervalReachesZeroWithoutB") {
     CHECK(ci->low == 0.0);
     CHECK(ci->high > 0.0);
 }
-
-#ifdef JFJOCH_USE_CUDA
-#include "../common/CUDAWrapper.h"
-#include "../image_analysis/scale_merge/ErrorModelGPU.h"
-
-// The device fit against the host one: same bins in the same order, same medians and each bin's two sums
-// added in the same shape, so the same bits.
-TEST_CASE("ErrorModel_DeviceFitIsTheHostFit") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping ErrorModel_DeviceFitIsTheHostFit");
-        return;
-    }
-    for (const auto &pool : {SyntheticErrorModelSamples(1.3, 0.03, 300.0, 0.003),
-                             SyntheticErrorModelSamples(0.9, 0.05, 1.5, 0.0)}) {
-        std::vector<ErrorModelBinned> scratch;
-        const auto host = FitErrorModel(pool, scratch, 4);
-        const auto dev = FitErrorModelGPU(pool);
-        const auto again = FitErrorModelGPU(pool);
-        CHECK(dev.active == host.active);
-        CHECK(dev.b_measured == host.b_measured);
-        CHECK(dev.b_resolved == host.b_resolved);
-        CHECK(dev.a == host.a);
-        CHECK(dev.b2 == host.b2);
-        CHECK(again.a == dev.a);
-        CHECK(again.b2 == dev.b2);
-    }
-}
-#endif
 
 // The dataset-wide Wilson B: a pure exp(-B / 2d^2) fall-off, read back over the fit window. A crystal
 // diffracting to just under 4 A has almost nothing between its d_min and the 4 A convention, so the
@@ -1655,7 +1604,6 @@ TEST_CASE("StillsPartialityRefine_MeasureRadialScale") {
             r.I = static_cast<float>(*o.image_scale_g * 1000.0);
     CHECK(std::fabs(refine.MeasureRadialScale(outcomes, std::nullopt, 1.0) - 1.0) < 5e-4);
 }
-
 
 // A frame indexed with its c axis doubled: its reciprocal lattice holds every node of the true one plus
 // the planes in between. Relabelling keeps exactly the true nodes, each at the same scattering vector,

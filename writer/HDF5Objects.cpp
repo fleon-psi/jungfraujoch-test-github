@@ -927,6 +927,15 @@ HDF5DataSet& HDF5DataSet::Flush() {
     return *this;
 }
 
+bool HDF5DataSet::ChunkWritten(const std::vector<hsize_t> &offset) const {
+    unsigned filter_mask = 0;
+    haddr_t address = HADDR_UNDEF;
+    hsize_t size = 0;
+    if (H5Dget_chunk_info_by_coord(id, offset.data(), &filter_mask, &address, &size) < 0)
+        throw JFJochException(JFJochExceptionCategory::HDF5, "Error looking up a chunk");
+    return address != HADDR_UNDEF;
+}
+
 HDF5DataSet& HDF5DataSet::WriteDirectChunk(const void *data, hsize_t data_size, const std::vector<hsize_t> &offset) {
     if (offset.size() != ndim)
         throw JFJochException(JFJochExceptionCategory::HDF5, "Inconsistent dimension settings");

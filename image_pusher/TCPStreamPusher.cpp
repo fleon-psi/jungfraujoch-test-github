@@ -968,6 +968,8 @@ void TCPStreamPusher::StartDataCollection(StartMessage& message) {
 
         message.socket_number = static_cast<int64_t>(c.socket_number);
         message.write_master_file = (i == 0);
+        message.writer_index = i;
+        message.writer_count = local_connections.size();
 
         serializer.SerializeSequenceStart(message);
 

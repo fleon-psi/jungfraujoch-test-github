@@ -179,6 +179,8 @@ def score_pair(none_wd, wd):
         # a model of another lattice, recognised as such: not scored, and molecular replacement must not place it
         if row["model_placement"] == "MR":
             why.append("placed by molecular replacement")
+    elif row["model_validation"] == "NOT_PERFORMED" and row["model_placement"] == "NOT_PLACED":
+        pass    # a model without a lattice of its own (a prediction), refused by molecular replacement
     elif row["model_validation"] != "PERFORMED":
         why.append(f"model validation {row['model_validation'] or 'missing'}")
     else:

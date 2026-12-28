@@ -20,6 +20,16 @@ void hide_gpus();
 // Whether hide_gpus() was called - for a GPU path that is not CUDA's (the Metal integration engine), so
 // --no-gpu keeps the process off every GPU.
 bool gpus_are_hidden();
+// hide_gpus() for as long as the object lives: for a test that runs one input down the CPU and the GPU path
+// in one process. An engine takes its path when it is made, and work begun under it has to end under it.
+class ScopedHideGPUs {
+    bool hidden_before;
+public:
+    ScopedHideGPUs();
+    ~ScopedHideGPUs();
+    ScopedHideGPUs(const ScopedHideGPUs &) = delete;
+    ScopedHideGPUs &operator=(const ScopedHideGPUs &) = delete;
+};
 
 // Names of the visible GPUs, in device order and one entry per device, so repeated cards repeat.
 // Empty without CUDA and on a machine with no device, which is also what get_gpu_count() == 0 says.

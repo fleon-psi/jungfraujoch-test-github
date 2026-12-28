@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <random>
 #include <vector>
 
 #include "../image_analysis/scale_merge/RotationScaleMergeGPU.h"
@@ -68,3 +69,40 @@ inline void ExactSurfaceChecksum(uint64_t &h, const std::vector<double> &v) {
 constexpr uint64_t EXACT_SURFACE_CHECKSUM_SEED = 1469598103934665603ull;
 // The rounds of parity 0, 1 and all under s.A, each with its fit: sw, swI, cross, ref2.
 constexpr uint64_t EXACT_SURFACE_CHECKSUM = 0x27fb6c9055776278ull;
+
+struct Surface {
+    using Term = RotationScaleMergeGPU::SurfaceTerm;
+    int n_groups = 0, ncell = 0;
+    std::vector<Term> term;
+    std::vector<uint8_t> parity;
+    std::vector<int32_t> gperm, gstart;
+    std::vector<int32_t> sel[3];   // even, odd, all - in term order
+};
+
+inline Surface MakeSurface(int n_terms, int n_groups, int ncell, uint32_t seed) {
+    std::mt19937 rng(seed);
+    std::uniform_int_distribution<int> group(0, n_groups - 1), cell(0, ncell - 1), bit(0, 1);
+    std::uniform_real_distribution<float> u(0.0f, 1.0f);
+    Surface s;
+    s.n_groups = n_groups;
+    s.ncell = ncell;
+    for (int i = 0; i < n_terms; ++i) {
+        // Negative intensities, and now and then a sigma of zero: both reach the host sums as they are.
+        const float I = 1000.0f * u(rng) - 100.0f;
+        const float sigma = (i % 997 == 0) ? 0.0f : 1.0f + 30.0f * u(rng);
+        // Every 50th group gets no terms at all, so its reference is empty.
+        int g = group(rng);
+        if (g % 50 == 0) g = (g + 1) % n_groups;
+        s.term.push_back({I, sigma, 0.5f + u(rng), 1.0f + 3.0f * u(rng), cell(rng), g});
+        s.parity.push_back(static_cast<uint8_t>(bit(rng)));
+        s.sel[s.parity.back()].push_back(i);
+        s.sel[2].push_back(i);
+    }
+    s.gstart.assign(n_groups + 1, 0);
+    for (const Surface::Term &t : s.term) ++s.gstart[t.group + 1];
+    for (int g = 0; g < n_groups; ++g) s.gstart[g + 1] += s.gstart[g];
+    s.gperm.resize(n_terms);
+    std::vector<int32_t> fill(s.gstart.begin(), s.gstart.end() - 1);
+    for (int i = 0; i < n_terms; ++i) s.gperm[fill[s.term[i].group]++] = i;
+    return s;
+}

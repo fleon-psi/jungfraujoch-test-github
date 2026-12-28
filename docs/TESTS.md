@@ -1,7 +1,7 @@
 # Tests
 
 The unit and integration tests are written with [Catch2](https://github.com/catchorg/Catch2) and
-collected into a single binary, `tests/jfjoch_test`. Build and run it with:
+collected into `tests/jfjoch_test`, except those that need a GPU (`tests/jfjoch_gpu_test`, below). Build and run it with:
 
 ```
 make -j$(nproc) jfjoch_test
@@ -15,6 +15,21 @@ cd tests
 the compiler or the standard library (bitshuffle/LZ4, HDF5 read-back, CBF parsing, CPU spot finding, FFTW
 indexing, gemmi MTZ/CIF). It is built in every configuration, the viewer- and rugnux-only ones included
 (`make jfjoch_portable_test`), and is what the macOS and Windows CI jobs run.
+
+`jfjoch_gpu_test` holds every case that needs a CUDA card: each GPU engine given the same input as its CPU
+counterpart, and the behaviour of the card's memory and streams. Without a usable card it fails, it does not skip. Run
+it in two parts, as the cases tagged `[fills-card]` take all the memory of the card:
+
+```
+make -j$(nproc) jfjoch_gpu_test
+cd tests
+./jfjoch_gpu_test "~[fills-card]"
+./jfjoch_gpu_test "[fills-card]"
+```
+
+It ends with a table of what was compared, the largest difference found and the one allowed (0: the same bits). The
+reason for each allowance is stated beside it in the source. A case tagged `[!shouldfail]` records a known difference
+between the engines (`KNOWN` in the table): it turns red once they agree, and the tag is then removed.
 
 There are also benchmark and hardware routines, each printing its own usage:
 
@@ -32,6 +47,36 @@ In addition, tests are executed to verify that datasets written by Jungfraujoch 
 other MX software (see [Integration with MX data processing software](SOFTWARE_INTEGRATION.md)):
 DIALS `xia2.ssx`, for each of the NXmx layouts. See `.gitea/workflows/build_and_test.yml` for the
 exact commands. The CrystFEL fixtures in `tests/crystfel` are run by hand rather than in the pipeline.
+
+## The broker as a client sees it
+
+`tests/e2e/broker` starts the real `jfjoch_broker` on its mock of the FPGA card and drives it over HTTP with
+the Python client generated from `broker/jfjoch_api.yaml`: it uploads images, collects them and compares the
+HDF5 files with them pixel by pixel. No detector, FPGA or GPU is needed.
+
+```
+tests/e2e/broker/run.sh build/broker/jfjoch_broker build/writer/jfjoch_writer
+WORK=/tmp/broker-tests tests/e2e/broker/run.sh <broker> <writer> -k tokens   # some tests; WORK is kept for the next run
+```
+
+It needs Python 3.12, java, wget and the network. The tests with a DECTRIS detector use port 80: they need root
+or a system where `unshare -rn` works. Without them (or without the writer) tests are skipped.
+
+A test is a function with the fixture `broker`: a broker in `Idle`, with `broker.api` (the generated client),
+`broker.raw()` (plain HTTP, for what the client refuses to send) and three shortcuts:
+
+```python
+def test_distance_is_in_the_file(broker):
+    broker.upload(random_module_images(n_images=2, n_modules=2))
+    master = broker.collect(file_prefix="run", images_per_trigger=2, detector_distance_mm=150)
+    with h5py.File(master) as f:
+        assert f["/entry/instrument/detector/distance"][()] == pytest.approx(0.15)
+```
+
+`images.py` works out in numpy what an image must be. `test_refusals.py` takes the limits of every setting
+from the YAML file. `test_zz_operations.py` fails if an operation of the YAML file is not used by any test.
+A test marked `known_defect` describes the right behaviour of something that is wrong today; when the
+defect is repaired the test fails until the mark is removed.
 
 ## Judging a change to the analysis itself
 

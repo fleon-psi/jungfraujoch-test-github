@@ -4,8 +4,6 @@
 #include <catch2/catch_all.hpp>
 #include "../common/CUDAWrapper.h"
 
-#ifdef JFJOCH_USE_CUDA
-
 #include <cstring>
 #include <random>
 #include <vector>
@@ -16,6 +14,7 @@
 #include "../image_analysis/image_preprocessing/ImagePreprocessorCPU.h"
 #include "../image_analysis/image_preprocessing/ImagePreprocessorGPU.h"
 #include "../image_analysis/image_preprocessing/ImagePreprocessorBufferGPU.h"
+#include "GpuParity.h"
 
 // The images the device reads straight out of host memory where gpu_direct_host_read() holds (a
 // unified-memory system), against the host decoder and the CPU preprocessor. The host buffers are
@@ -52,14 +51,12 @@ void CheckSameAsCPU(const DiffractionExperiment &x, const PixelMask &mask, const
     size_t ndiff = 0;
     for (size_t i = 0; i < npixels; i++)
         ndiff += gpu_buf[i] != cpu_buf[i];
-    CHECK(ndiff == 0);
+    CHECK_PARITY("Image preprocessing", "pixels that differ", ndiff, 0);
 }
 
 }  // namespace
 
-TEST_CASE("DirectHostRead_BSLZ4Decode", "[direct_host_read]") {
-    if (get_gpu_count() == 0)
-        SKIP("No CUDA GPU present");
+TEST_CASE("DirectHostRead_BSLZ4Decode", "[gpu][ImagePreprocessor]") {
     WARN("gpu_direct_host_read() = " << gpu_direct_host_read());
 
     // An odd pixel count, so the chunk ends in a verbatim tail that is copied rather than decoded.
@@ -84,9 +81,7 @@ TEST_CASE("DirectHostRead_BSLZ4Decode", "[direct_host_read]") {
     CHECK(result == original);
 }
 
-TEST_CASE("DirectHostRead_Preprocessor", "[direct_host_read]") {
-    if (get_gpu_count() == 0)
-        SKIP("No CUDA GPU present");
+TEST_CASE("DirectHostRead_Preprocessor", "[gpu][ImagePreprocessor]") {
 
     DetectorSetup detector = DetJF4M();
     detector.SaturationLimit(65535);
@@ -144,5 +139,3 @@ TEST_CASE("DirectHostRead_Preprocessor", "[direct_host_read]") {
         CheckSameAsCPU(x, mask, gpu_buf, gpu_stats, image.GetUncompressedPtr(decoded), CompressedImageMode::Int32);
     }
 }
-
-#endif

@@ -4,8 +4,6 @@
 #include <catch2/catch_all.hpp>
 #include "../common/CUDAWrapper.h"
 
-#ifdef JFJOCH_USE_CUDA
-
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -21,6 +19,7 @@
 #include "../image_analysis/spot_finding/ImageSpotFinderGPU.h"
 #include "../image_analysis/spot_finding/AdaptiveThreshold.h"
 #include "../image_analysis/image_preprocessing/ImagePreprocessorBufferGPU.h"
+#include "GpuParity.h"
 
 namespace {
 
@@ -33,22 +32,26 @@ DiffractionExperiment MakeExperiment() {
     return x;
 }
 
-// Deterministic image: a low, slightly rippled background (well below any adaptive threshold) plus a
-// grid of bright multi-pixel blobs that both finders must recover identically.
+// Deterministic image: a low, slightly rippled background (well below any adaptive threshold), another in each module,
+// a grid of bright blobs, each of its own height and shape, up to the detector's edge, that both finders must recover
+// identically, and unreadable and saturated pixels.
 void FillTestImage(ImagePreprocessorBuffer &buffer, const DiffractionExperiment &x) {
     const size_t w = x.GetXPixelsNum();
     const size_t h = x.GetYPixelsNum();
-    for (size_t i = 0; i < w * h; i++)
-        buffer[i] = 8 + static_cast<int32_t>(i % 5);   // background 8..12 (mean 10)
-
-    // Bright 3x3 blobs on a coarse grid, kept clear of the edges and the beam centre.
-    for (size_t row = 300; row < h - 300; row += 450) {
-        for (size_t col = 300; col < w - 300; col += 450) {
-            for (int dr = -1; dr <= 1; dr++)
-                for (int dc = -1; dc <= 1; dc++)
-                    buffer[(row + dr) * w + (col + dc)] = 200;
-        }
+    for (size_t i = 0; i < w * h; i++) {
+        const size_t module = i / w / 514 * 2 + i % w / 1030;
+        buffer[i] = 8 + static_cast<int32_t>(i % 5 + module % 3);
     }
+    int32_t height = 60;
+    for (size_t row = 1; row < h - 2; row += 197)
+        for (size_t col = 1; col < w - 3; col += 211) {
+            height = 60 + height * 7 % 541;
+            for (int dr = -1; dr <= 1; dr++)
+                for (int dc = -1; dc <= 1 + static_cast<int>(col % 2); dc++)
+                    buffer[(row + dr) * w + (col + dc)] = height + 10 * dr + 3 * dc;
+        }
+    for (size_t i = 0; i < w * h; i += 9973)
+        buffer[i] = i % 2 ? INT32_MIN : INT32_MAX;
 }
 
 SpotFindingSettings AdaptiveSettings() {
@@ -63,16 +66,6 @@ SpotFindingSettings AdaptiveSettings() {
     return s;
 }
 
-std::vector<std::pair<int, int>> SortedCoords(const std::vector<DiffractionSpot> &spots) {
-    std::vector<std::pair<int, int>> out;
-    out.reserve(spots.size());
-    for (const auto &s : spots)
-        out.emplace_back(static_cast<int>(std::lround(s.RawCoord().y)),
-                         static_cast<int>(std::lround(s.RawCoord().x)));
-    std::sort(out.begin(), out.end());
-    return out;
-}
-
 } // namespace
 
 // Spot-finding functionality: the fused GPU engine must reproduce the reference CPU adaptive finder's
@@ -82,11 +75,7 @@ std::vector<std::pair<int, int>> SortedCoords(const std::vector<DiffractionSpot>
 // kernel). So ring sigma can differ in the last bits, and since detection compares integer pixel
 // values against the threshold, a threshold that crosses an integer flips every pixel of that value
 // in the ring at once. That is the difference this test is bounding.
-TEST_CASE("AdaptiveSpotFinderGPU_SpotFindingParity", "[AdaptiveSpotFinderGPU]") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping AdaptiveSpotFinderGPU_SpotFindingParity");
-        return;
-    }
+TEST_CASE("AdaptiveSpotFinderGPU_SpotFindingParity", "[gpu][SpotFinding]") {
 
     DiffractionExperiment x = MakeExperiment();
     PixelMask pixel_mask(x);
@@ -115,17 +104,13 @@ TEST_CASE("AdaptiveSpotFinderGPU_SpotFindingParity", "[AdaptiveSpotFinderGPU]") 
     INFO("cpu spots=" << cpu_spots.size() << " gpu spots=" << gpu_spots.size());
     REQUIRE(cpu_spots.size() > 0);
     REQUIRE(cpu_spots.size() == gpu_spots.size());
-    CHECK(SortedCoords(cpu_spots) == SortedCoords(gpu_spots));
+    CHECK_PARITY("Spot finding, adaptive", "spots only one engine has", DifferentSpots(cpu_spots, gpu_spots), 0);
 }
 
 // The same parity on a low-flux photon-counting frame, where both engines clip the rings a second time
 // (see adaptive_threshold::PhotonSparse): Poisson background of 0.05 photon/pixel and single-pixel
 // 3-photon spots.
-TEST_CASE("AdaptiveSpotFinderGPU_SpotFindingParity_LowFlux", "[AdaptiveSpotFinderGPU]") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping AdaptiveSpotFinderGPU_SpotFindingParity_LowFlux");
-        return;
-    }
+TEST_CASE("AdaptiveSpotFinderGPU_SpotFindingParity_LowFlux", "[gpu][SpotFinding]") {
 
     DiffractionExperiment x = MakeExperiment();
     PixelMask pixel_mask(x);
@@ -155,22 +140,17 @@ TEST_CASE("AdaptiveSpotFinderGPU_SpotFindingParity_LowFlux", "[AdaptiveSpotFinde
     INFO("cpu spots=" << cpu_spots.size() << " gpu spots=" << gpu_spots.size());
     REQUIRE(cpu_spots.size() > 20);
     REQUIRE(cpu_spots.size() == gpu_spots.size());
-    CHECK(SortedCoords(cpu_spots) == SortedCoords(gpu_spots));
+    CHECK_PARITY("Spot finding, adaptive", "spots only one engine has", DifferentSpots(cpu_spots, gpu_spots), 0);
     const auto &cpu_bkg = cpu.GetRingBackground();
     const auto &gpu_bkg = gpu.GetRingBackground();
     REQUIRE(cpu_bkg.size() == gpu_bkg.size());
-    for (size_t b = 0; b < cpu_bkg.size(); b++)
-        CHECK((cpu_bkg[b] == gpu_bkg[b] || (std::isnan(cpu_bkg[b]) && std::isnan(gpu_bkg[b]))));
+    CHECK_PARITY("Spot finding, adaptive", "ring backgrounds that differ in any bit", DifferingBits(cpu_bkg, gpu_bkg), 0);
 }
 
 // The low-flux frame of the test above under a strongly diffracting crystal: bright reflections on a
 // grid put the frame past its noise budget at the plain threshold, so neither engine takes the
 // Poisson arm, and the two must still agree on the spots and the ring background.
-TEST_CASE("AdaptiveSpotFinderGPU_SpotFindingParity_LowFluxNotStarved", "[AdaptiveSpotFinderGPU]") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping AdaptiveSpotFinderGPU_SpotFindingParity_LowFluxNotStarved");
-        return;
-    }
+TEST_CASE("AdaptiveSpotFinderGPU_SpotFindingParity_LowFluxNotStarved", "[gpu][SpotFinding]") {
 
     DiffractionExperiment x = MakeExperiment();
     PixelMask pixel_mask(x);
@@ -214,21 +194,16 @@ TEST_CASE("AdaptiveSpotFinderGPU_SpotFindingParity_LowFluxNotStarved", "[Adaptiv
     // The plain threshold on a 0.05 background admits no noise: the bright reflections alone.
     REQUIRE(cpu_spots.size() == bright);
     REQUIRE(cpu_spots.size() == gpu_spots.size());
-    CHECK(SortedCoords(cpu_spots) == SortedCoords(gpu_spots));
+    CHECK_PARITY("Spot finding, adaptive", "spots only one engine has", DifferentSpots(cpu_spots, gpu_spots), 0);
     const auto &cpu_bkg = cpu.GetRingBackground();
     const auto &gpu_bkg = gpu.GetRingBackground();
     REQUIRE(cpu_bkg.size() == gpu_bkg.size());
-    for (size_t b = 0; b < cpu_bkg.size(); b++)
-        CHECK((cpu_bkg[b] == gpu_bkg[b] || (std::isnan(cpu_bkg[b]) && std::isnan(gpu_bkg[b]))));
+    CHECK_PARITY("Spot finding, adaptive", "ring backgrounds that differ in any bit", DifferingBits(cpu_bkg, gpu_bkg), 0);
 }
 
 // Azimuthal-integration functionality: the profile the fused engine computes as a byproduct of the
-// same pass must match a standalone GPU azimuthal integrator over the same image.
-TEST_CASE("AdaptiveSpotFinderGPU_AzimuthalIntegration", "[AdaptiveSpotFinderGPU]") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping AdaptiveSpotFinderGPU_AzimuthalIntegration");
-        return;
-    }
+// same pass must be the CPU azimuthal integrator's over the same image.
+TEST_CASE("AdaptiveSpotFinderGPU_AzimuthalIntegration", "[gpu][SpotFinding]") {
 
     DiffractionExperiment x = MakeExperiment();
     PixelMask pixel_mask(x);
@@ -249,9 +224,8 @@ TEST_CASE("AdaptiveSpotFinderGPU_AzimuthalIntegration", "[AdaptiveSpotFinderGPU]
     AdaptiveSpotFinderGPU gpu(mapping, stream);
     gpu.Run(buffer, settings);
 
-    AzIntEngineGPU azint(mapping, stream);
     AzimuthalIntegrationProfile ref_profile(mapping);
-    azint.Run(buffer, ref_profile);
+    AzIntEngineCPU(mapping).Run(buffer, ref_profile);
 
     const auto ref = ref_profile.GetResult();
     const auto got = gpu.GetProfile().GetResult();
@@ -259,23 +233,13 @@ TEST_CASE("AdaptiveSpotFinderGPU_AzimuthalIntegration", "[AdaptiveSpotFinderGPU]
     const auto got_count = gpu.GetProfile().GetPixelCount();
     REQUIRE(ref.size() == got.size());
     REQUIRE(ref_count == got_count);   // identical per-ring pixel counts (same valid-pixel binning)
-    for (size_t b = 0; b < ref.size(); b++) {
-        if (std::isnan(ref[b])) {
-            CHECK(std::isnan(got[b]));
-        } else {
-            CHECK(got[b] == Catch::Approx(ref[b]).epsilon(0.01).margin(0.02));
-        }
-    }
+    CHECK_PARITY("Azimuthal integration", "profile of the spot finder's pass, over its rounding", ProfileDifference(ref, got), 1);
 }
 
 // The GPU azimuthal integration against the CPU one, on a pixel count that is not a multiple of four (the
 // kernel reads four pixels at a time and does the rest one by one) and with masked and saturated pixels
 // in it. The per-ring pixel counts are integers and must agree exactly; the float sums only to rounding.
-TEST_CASE("AzIntEngineGPU_MatchesCPU", "[AdaptiveSpotFinderGPU]") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping AzIntEngineGPU_MatchesCPU");
-        return;
-    }
+TEST_CASE("AzIntEngineGPU_MatchesCPU", "[gpu][SpotFinding]") {
 
     DiffractionExperiment x(DetDECTRIS(1031, 1063, "Test", {}));
     x.DetectorDistance_mm(80).BeamX_pxl(515).BeamY_pxl(530);
@@ -310,23 +274,14 @@ TEST_CASE("AzIntEngineGPU_MatchesCPU", "[AdaptiveSpotFinderGPU]") {
     const auto ref = cpu_profile.GetResult();
     const auto got = gpu_profile.GetResult();
     REQUIRE(ref.size() == got.size());
-    for (size_t b = 0; b < ref.size(); b++) {
-        if (std::isnan(ref[b]))
-            CHECK(std::isnan(got[b]));
-        else
-            CHECK(got[b] == Catch::Approx(ref[b]).epsilon(1e-5));
-    }
+    CHECK_PARITY("Azimuthal integration", "profile, over its rounding", ProfileDifference(ref, got), 1);
 }
 
 // The ring sums are built by atomics, which arrive in an arbitrary order, so the same frame has to be
 // re-run to show the engine agrees with itself: detection is a hard "value >= threshold" on integer
 // counts, and a threshold that wobbles between runs flips pixels on the boundary and with them the size
 // of a connected component. Two runs, same spot list.
-TEST_CASE("AdaptiveSpotFinderGPU_RunToRunReproducible", "[AdaptiveSpotFinderGPU]") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping AdaptiveSpotFinderGPU_RunToRunReproducible");
-        return;
-    }
+TEST_CASE("AdaptiveSpotFinderGPU_RunToRunReproducible", "[gpu][SpotFinding]") {
 
     DiffractionExperiment x = MakeExperiment();
     PixelMask pixel_mask(x);
@@ -360,43 +315,12 @@ TEST_CASE("AdaptiveSpotFinderGPU_RunToRunReproducible", "[AdaptiveSpotFinderGPU]
     for (int repeat = 0; repeat < 50; repeat++) {
         const auto again = gpu.Run(buffer, settings);
         REQUIRE(again.size() == first.size());
-        REQUIRE(SortedCoords(again) == SortedCoords(first));
+        REQUIRE(DifferentSpots(again, first) == 0);
         const auto profile = gpu.GetProfile().GetResult();
         const auto std_dev = gpu.GetProfile().GetStd();
         REQUIRE(std::memcmp(profile.data(), first_profile.data(), profile.size() * sizeof(float)) == 0);
         REQUIRE(std::memcmp(std_dev.data(), first_std.data(), std_dev.size() * sizeof(float)) == 0);
     }
-}
-
-// The threshold is computed from sums of int32 pixel values, so the two engines can agree EXACTLY
-// rather than approximately - and that is the property worth locking, because it is what makes the
-// GPU path's spot list independent of how the reduction happened to be scheduled.
-TEST_CASE("AdaptiveSpotFinderGPU_RingStatsMatchCPUExactly", "[AdaptiveSpotFinderGPU]") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping AdaptiveSpotFinderGPU_RingStatsMatchCPUExactly");
-        return;
-    }
-
-    DiffractionExperiment x = MakeExperiment();
-    PixelMask pixel_mask(x);
-    AzimuthalIntegrationMapping mapping(x, pixel_mask);
-
-    ImagePreprocessorBufferGPU buffer(x.GetPixelsNum());
-    FillTestImage(buffer, x);
-    REQUIRE(cudaMemcpy(buffer.getGPUBuffer(), buffer.getBuffer().data(),
-                       x.GetPixelsNum() * sizeof(int32_t), cudaMemcpyHostToDevice) == cudaSuccess);
-    REQUIRE(cudaDeviceSynchronize() == cudaSuccess);
-
-    const SpotFindingSettings settings = AdaptiveSettings();
-
-    auto stream = std::make_shared<CudaStream>();
-    AdaptiveSpotFinderGPU gpu(mapping, stream);
-    AdaptiveSpotFinderCPU cpu(mapping);
-
-    const auto gpu_spots = gpu.Run(buffer, settings);
-    const auto cpu_spots = cpu.Run(buffer, settings);
-    REQUIRE(gpu_spots.size() == cpu_spots.size());
-    REQUIRE(SortedCoords(gpu_spots) == SortedCoords(cpu_spots));
 }
 
 // The per-ring background the GPU engine reported before its sigma clips were taken from a value
@@ -441,11 +365,7 @@ std::vector<float> ImagePassRingBackground(const ImagePreprocessorBuffer &image,
 // The sigma clips are taken from the plain pass's per-ring value histogram, with the values outside it
 // on an overflow list - and, when that list does not fit, from the image after all. Every route has to
 // give the ring statistics the image passes give, to the bit: they are integer sums of the same values.
-TEST_CASE("AdaptiveSpotFinderGPU_HistogramClipMatchesImagePasses", "[AdaptiveSpotFinderGPU]") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping AdaptiveSpotFinderGPU_HistogramClipMatchesImagePasses");
-        return;
-    }
+TEST_CASE("AdaptiveSpotFinderGPU_HistogramClipMatchesImagePasses", "[gpu][SpotFinding]") {
 
     DiffractionExperiment x = MakeExperiment();
     PixelMask pixel_mask(x);
@@ -513,11 +433,7 @@ TEST_CASE("AdaptiveSpotFinderGPU_HistogramClipMatchesImagePasses", "[AdaptiveSpo
     }
 }
 
-TEST_CASE("AdaptiveSpotFinderGPU_Speed", "[AdaptiveSpotFinderGPU][.benchmark]") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping AdaptiveSpotFinderGPU_Speed");
-        return;
-    }
+TEST_CASE("AdaptiveSpotFinderGPU_Speed", "[.benchmark][gpu][SpotFinding]") {
 
     DiffractionExperiment x = MakeExperiment();
     PixelMask pixel_mask(x);
@@ -562,5 +478,3 @@ TEST_CASE("AdaptiveSpotFinderGPU_Speed", "[AdaptiveSpotFinderGPU][.benchmark]") 
          << (t_azint + t_cpu) / t_fused << "x)");
     WARN("fused GPU vs GPU classic finder alone (no azint): " << t_fused << " vs " << t_classic << " ms/frame");
 }
-
-#endif

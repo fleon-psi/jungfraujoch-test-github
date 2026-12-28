@@ -32,6 +32,12 @@ Usage (README.md in this directory is the full guide):
                                                   myob_x10sa and cytc_x10sa from AlphaFold DB models, and 4nwv.
                                                   All placed by molecular replacement; checks each answer and
                                                   prints wall and step times; exit 1 if one is wrong
+  battery.py e2e --rugnux BIN [--steps rot,mr] [--extra=--no-gpu]
+                                                  the end-to-end test: one set (9zlo) through the whole
+                                                  program, every result held to a value of e2e.json
+  battery.py e2e-check RUN | e2e-parity RUN_CPU RUN_GPU | e2e-bless RUN
+                                                  a finished run against today's e2e.json; two runs of one
+                                                  build file by file; accept a run's values
   battery.py keep RUN --as workstation|server     copy a finished open/inhouse run's report.md, results.json
                                                   and manifest.json into results/<role>/<run>/ (committed);
                                                   refuses a private run
@@ -94,6 +100,7 @@ import model_check  # noqa: E402  the deposited model (--model); REFMAC check (-
 import nullmodel  # noqa: E402  a wrong --model changes nothing and is recognised as wrong
 import shelx_check  # noqa: E402  SHELXL refinement of a small molecule's COD structure
 import timing  # noqa: E402  the timing benchmarks: sets placed by molecular replacement
+import e2e  # noqa: E402  the end-to-end test: one set through the whole program, every result held to a value
 import depdata_check  # noqa: E402  our merge vs the depositor's data, shell by shell
 
 PDB_ID = re.compile(r"^[0-9][A-Za-z0-9]{3}$")
@@ -139,7 +146,8 @@ def load_site(path):
     site = json.load(open(path))
     # the refinement-only arm reads its inputs from the PDB cache, so every site has it
     site["arms"].setdefault("refine", {})
-    site["arms"].setdefault("multisweep", {})   # its data are the open and in-house arms' (load_sets)
+    if {"open", "inhouse"} <= set(site["arms"]):    # its data are the open and in-house arms' (load_sets)
+        site["arms"].setdefault("multisweep", {})
     # a relative path is relative to the site config itself, so one shipped beside its data works
     # wherever it is unpacked and whatever directory rugnux runs in; an absolute path stays as it is
     base = os.path.dirname(os.path.abspath(path))
@@ -517,6 +525,8 @@ def run_refine(run_dir, binary, e, opts):
 def run_one(run_dir, binary, e, opts):
     if e["reference"] == "refine":
         return run_refine(run_dir, binary, e, opts)
+    if e.get("e2e"):
+        return run_e2e_step(run_dir, binary, e, opts)
     wd = os.path.join(run_dir, "work", e["arm"], e["id"])
     os.makedirs(wd)
     row = {"set": e["id"], "arm": e["arm"], "tags": e.get("tags", []), "input": e["input_path"],
@@ -573,6 +583,32 @@ def run_one(run_dir, binary, e, opts):
         # small molecule: its published structure refined against our p.hkl (report only)
         row.update(shelx_check.check(wd, e["cod"], opts.get("cod_cache") or shelx_check.DEFAULT_CACHE,
                                      opts.get("shelxl")))
+    return row
+
+
+def run_e2e_step(run_dir, binary, e, opts):
+    """One step of the end-to-end test (e2e.json): the set's images, or the file an earlier step left. Its
+    row carries the battery's own verdict; the step's own limits are checked once all steps have run."""
+    step = e2e.load()["steps"][e["e2e"]]
+    wd = os.path.join(run_dir, "work", e["arm"], e["id"])
+    os.makedirs(wd)
+    model = os.path.join(HERE, step["model"]) if step.get("model") else None
+    cmd = command(binary, dict(e, input_path=step.get("input", e["input_path"])), opts, model)
+    row = {"set": e["id"], "arm": e["arm"], "tags": e.get("tags", []), "input": cmd[-1], "gpu_others": gpu_others(),
+           "model": model, "rfree_deposited": None, "cmd": " ".join(cmd)}
+    # the checks a battery row carries that need a network or another program
+    row.update({k: None for k in REFMAC_KEYS + depdata_check.KEYS + shelx_check.KEYS + score.HALFCELL_KEYS})
+    t0 = time.time()
+    rc = run_logged(cmd, wd, opts["timeout"])
+    row.update(elapsed_s=round(time.time() - t0, 1), exit_code=rc)
+    crash = score.crash_note(rc, wd)
+    note = "timeout" if rc is None else "crash: " + crash if crash else \
+        f"exit {rc}: {failure_note(os.path.join(wd, 'run.log'))}" if rc else ""
+    rep = score.read_report(os.path.join(wd, "p_report.txt"))
+    row.update(score.judge(e, rep, note))
+    if e["e2e"] == "refine":
+        row.update(score.judge_refine(rep, note))
+    row["wall_s"] = row["rugnux_wall_s"] if row["rugnux_wall_s"] is not None else row["elapsed_s"]
     return row
 
 
@@ -749,6 +785,16 @@ def run_sets(site, sets, arms, binary_src, build_dir, label, opts, subset, basel
                   f"t={report.f(row.get('wall_s'), '{:.0f}')}s  {row.get('reason') or ''}", flush=True)
         if opts.get("nullmodel"):
             run_nullmodel(run_dir, binary, site, opts)
+        if opts.get("e2e"):
+            checks = e2e.check_run(run_dir, results)
+            if opts["e2e"] == "all":
+                checks["cli"] = e2e.run_cli(binary, run_dir, sets[0]["input_path"], opts["extra_args"],
+                                            opts["timeout"])
+            write_json(os.path.join(run_dir, e2e.RESULTS), checks)
+            # the integrated frames (223 MB) have served
+            for wd, _, files in os.walk(os.path.join(run_dir, "work")):
+                if "p_process.h5" in files:
+                    os.remove(os.path.join(wd, "p_process.h5"))
     except KeyboardInterrupt:
         mark_aborted(run_dir, f"interrupted after {len(results)} of {len(sets)} sets")
         sys.exit(f"aborted; {run_dir} is marked as such")
@@ -867,6 +913,42 @@ def cmd_timing(a, site):
     if bad:
         sys.exit(f"timing benchmark: {len(bad)} of {len(res)} sets failed: " +
                  "; ".join(f"{r['set']} ({r.get('bench_reason') or r.get('reason')})" for r in bad))
+
+
+def cmd_e2e(a, site):
+    """The end-to-end test (e2e.json): its steps in one run directory, then every limit; exits 1 when one
+    does not hold."""
+    man = e2e.load()
+    base = select(site, [man["arm"]], man["set"], None)[0]
+    extra = a.extra.split()
+    names = a.steps.split(",") if a.steps else None
+    sets = e2e.rows(man, base, names, gpu="--no-gpu" not in extra)
+    opts = {"threads": a.threads, "timeout": a.timeout, "model_check": False, "pdb_cache": None, "cod_cache": None,
+            "shelxl": None, "gpulock": None, "extra_args": extra, "runs_root": a.runs_root or site["runs_root"],
+            "nullmodel": False, "e2e": "steps" if names else "all"}
+    run_dir = run_sets(site, sets, [man["arm"]], a.rugnux, a.build_dir, a.label or "e2e", opts, "end-to-end test", None)
+    finish_e2e(json.load(open(os.path.join(run_dir, e2e.RESULTS))))
+
+
+def cmd_e2e_check(a, site):
+    """The limits of today's e2e.json on a finished run (its command-line checks as they were)."""
+    old = json.load(open(os.path.join(a.run, e2e.RESULTS)))
+    checks = e2e.check_run(a.run, json.load(open(os.path.join(a.run, "results.json"))))
+    finish_e2e(dict(checks, **{k: v for k, v in old.items() if k == "cli"}))
+
+
+def cmd_e2e_parity(a, site):
+    finish_e2e(e2e.parity(a.run_a, a.run_b))
+
+
+def cmd_e2e_bless(a, site):
+    print("\n".join(e2e.bless(a.run, json.load(open(os.path.join(a.run, "results.json"))))) or "nothing moved")
+
+
+def finish_e2e(checks):
+    print("\n" + e2e.console(checks), flush=True)
+    if e2e.failed(checks):
+        sys.exit(1)
 
 
 KEPT_ROOT = os.path.join(HERE, "results")
@@ -1284,6 +1366,26 @@ def main():
                                        "site's baseline_timing for this benchmark; 'none' for no delta)")
     tb.add_argument("--runs-root")
 
+    ee = sub.add_parser("e2e", help="the end-to-end test: one set through the whole program, every result "
+                                    "held to a value (e2e.json); fail on any that is not")
+    ee.add_argument("--rugnux", required=True)
+    ee.add_argument("--label", help="short name, part of the run directory's name (default: e2e)")
+    ee.add_argument("--build-dir", help="build tree whose CMakeCache.txt records the flags")
+    ee.add_argument("--threads", type=int, default=0, help="-N for rugnux (default: its own choice)")
+    ee.add_argument("--timeout", type=int, default=3600, help="per rugnux run, in s")
+    ee.add_argument("--extra", default="", help="extra rugnux arguments, applied to every step (--extra=--no-gpu)")
+    ee.add_argument("--steps", help="comma-separated steps of e2e.json (default: all this device is fast enough for)")
+    ee.add_argument("--runs-root")
+    ec = sub.add_parser("e2e-check", help="hold a finished end-to-end run to today's e2e.json again")
+    ec.add_argument("run")
+    ep = sub.add_parser("e2e-parity", help="hold two end-to-end runs of one build against each other, file by file "
+                                           "(the CPU's and the GPU's)")
+    ep.add_argument("run_a")
+    ep.add_argument("run_b")
+    eb = sub.add_parser("e2e-bless", help="accept the values of a run: writes them into e2e.json and "
+                                          "e2e_reference.txt, for a commit")
+    eb.add_argument("run")
+
     kp = sub.add_parser("keep", help="copy a run's report.md, results.json and manifest.json into "
                                      "results/<role>/<run>/ (open and inhouse runs only)")
     kp.add_argument("run")
@@ -1363,7 +1465,9 @@ def main():
     report.SHELXL = shelx_check.find_shelxl(site.get("shelxl"))
     report.MANIFESTS = {arm: {e["id"]: e for e in load_sets(site, arm)}
                         for arm, cfg in site["arms"].items() if os.path.exists(cfg["manifest"])}
-    {"run": cmd_run, "nullmodel": cmd_nullmodel, "timing": cmd_timing, "keep": cmd_keep, "stress": cmd_stress, "list": cmd_list, "compare": cmd_compare, "table": cmd_table, "report": cmd_report,
+    {"run": cmd_run, "nullmodel": cmd_nullmodel, "timing": cmd_timing, "e2e": cmd_e2e,
+     "e2e-check": cmd_e2e_check, "e2e-parity": cmd_e2e_parity, "e2e-bless": cmd_e2e_bless, "keep": cmd_keep,
+     "stress": cmd_stress, "list": cmd_list, "compare": cmd_compare, "table": cmd_table, "report": cmd_report,
      "abort": cmd_abort, "recheck": cmd_recheck, "discover": cmd_discover, "refs": cmd_refs, "remap": cmd_remap}[a.cmd](a, site)
 
 

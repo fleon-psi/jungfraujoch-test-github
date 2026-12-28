@@ -30,29 +30,29 @@ void HDF5DataFilePluginPerformance::Write(const DataMessage &msg, uint64_t image
     image_scale_time[image_number] = msg.image_scale_time_s.value_or(NAN);
 }
 
-void HDF5DataFilePluginPerformance::WriteFinal(HDF5File &data_file) {
+void HDF5DataFilePluginPerformance::WriteFinal(HDF5File &data_file, size_t images) {
     HDF5Group(data_file, "/entry/profiling").NXClass("NXcollection");
 
     if (!spot_finding_time.empty())
-        data_file.SaveVector("/entry/profiling/spotFindingTime", spot_finding_time.vec())->Units("s");
+        data_file.SaveVector("/entry/profiling/spotFindingTime", spot_finding_time.vec(images))->Units("s");
     if (!indexing_time.empty())
-        data_file.SaveVector("/entry/profiling/indexingTime", indexing_time.vec())->Units("s");
+        data_file.SaveVector("/entry/profiling/indexingTime", indexing_time.vec(images))->Units("s");
     if (!integration_time.empty())
-        data_file.SaveVector("/entry/profiling/integrationTime", integration_time.vec())->Units("s");
+        data_file.SaveVector("/entry/profiling/integrationTime", integration_time.vec(images))->Units("s");
     if (!refinement_time.empty())
-        data_file.SaveVector("/entry/profiling/refinementTime", refinement_time.vec())->Units("s");
+        data_file.SaveVector("/entry/profiling/refinementTime", refinement_time.vec(images))->Units("s");
     if (!processing_time.empty())
-        data_file.SaveVector("/entry/profiling/processingTime", processing_time.vec())->Units("s");
+        data_file.SaveVector("/entry/profiling/processingTime", processing_time.vec(images))->Units("s");
     if (!bragg_prediction_time.empty())
-        data_file.SaveVector("/entry/profiling/braggPredictionTime", bragg_prediction_time.vec())->Units("s");
+        data_file.SaveVector("/entry/profiling/braggPredictionTime", bragg_prediction_time.vec(images))->Units("s");
     if (!preprocessing_time.empty())
-        data_file.SaveVector("/entry/profiling/preprocessingTime", preprocessing_time.vec())->Units("s");
+        data_file.SaveVector("/entry/profiling/preprocessingTime", preprocessing_time.vec(images))->Units("s");
     if (!compression_time.empty())
-        data_file.SaveVector("/entry/profiling/compressionTime", compression_time.vec())->Units("s");
+        data_file.SaveVector("/entry/profiling/compressionTime", compression_time.vec(images))->Units("s");
     if (!azint_time.empty())
-        data_file.SaveVector("/entry/profiling/azIntTime", azint_time.vec())->Units("s");
+        data_file.SaveVector("/entry/profiling/azIntTime", azint_time.vec(images))->Units("s");
     if (!index_analysis_time.empty())
-        data_file.SaveVector("/entry/profiling/indexAnalysisTime", index_analysis_time.vec())->Units("s");
+        data_file.SaveVector("/entry/profiling/indexAnalysisTime", index_analysis_time.vec(images))->Units("s");
     if (!image_scale_time.empty())
-        data_file.SaveVector("/entry/profiling/imageScaleTime", image_scale_time.vec())->Units("s");
+        data_file.SaveVector("/entry/profiling/imageScaleTime", image_scale_time.vec(images))->Units("s");
 }

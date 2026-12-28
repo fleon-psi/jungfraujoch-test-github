@@ -270,6 +270,8 @@ public:
         return *this;
     }
 
+    // Whether the chunk was ever written: that of a lost image was not
+    bool ChunkWritten(const std::vector<hsize_t>& offset) const;
     HDF5DataSet& WriteDirectChunk(const void *val, hsize_t data_size, const std::vector<hsize_t>& offset);
 
     // Templated on the allocator so a caller can hand over a buffer that does not zero what it is

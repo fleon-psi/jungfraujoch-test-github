@@ -33,6 +33,12 @@ bool gpus_are_hidden() {
     return gpus_hidden;
 }
 
+ScopedHideGPUs::ScopedHideGPUs() : hidden_before(gpus_hidden.exchange(true)) {}
+
+ScopedHideGPUs::~ScopedHideGPUs() {
+    gpus_hidden = hidden_before;
+}
+
 int32_t get_gpu_count() {
     if (gpus_hidden)
         return 0;

@@ -50,5 +50,7 @@ __pycache__/
 
 # tools/battery: the local site config (paths of this machine, private manifest); site.example.json is the template
 tools/battery/site.json
+# the end-to-end test's images and run directories (site.e2e.json)
+tools/battery/e2e_data/
 # the restraint dictionary rugnux embeds (image_analysis/structure_refinement/monomers/update_monomers.py)
 !image_analysis/structure_refinement/monomers/*.cif

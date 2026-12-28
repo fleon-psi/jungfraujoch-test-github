@@ -909,15 +909,20 @@ HDF5MetadataSource::OpenResult HDF5MetadataSource::Open(const std::string &filen
 
             // The images a data file holds, from the first one that opens: a data file missing from an
             // archive or broken in it is then a gap of that many images, and the files after it keep
-            // their place in the sweep.
-            for (uint32_t i = 1; images_per_file == 0; i++) {
+            // their place in the sweep. That file is too short where its last images were lost and it was written
+            // by Jungfraujoch up to 1.0.2; image_nr_low of the next one that opens then tells.
+            for (uint32_t i = 1, opened = 0; opened < 2; i++) {
                 const std::string dname = fmt::format("/entry/data/data_{:06d}", i);
                 if (!master_file->IsExternalLink(dname) && !master_file->Exists(dname))
                     break;
                 try {
                     const auto [linked_file, data_path] = master_file->GetLinkedTarget(dname);
                     HDF5ReadOnlyFile data_file(ResolveRelativeToMaster(directory.string(), linked_file));
-                    images_per_file = GetDimension(data_file, data_path)[0];
+                    if (opened++ == 0)
+                        images_per_file = GetDimension(data_file, data_path)[0];
+                    else if (HDF5DataSet images(data_file, data_path); images.AttrExists("image_nr_low"))
+                        images_per_file = std::max<size_t>(images_per_file,
+                                                           (images.ReadAttrInt("image_nr_low") - 1) / (i - 1));
                 } catch (JFJochException &) {
                 }
             }

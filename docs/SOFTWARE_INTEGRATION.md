@@ -87,6 +87,31 @@ will not have used the same pixels as one processed through the Jungfraujoch plu
 A saturated pixel is passed to XDS with its value by all three plugins, so XDS flags it against
 `OVERLOAD`; only the error marker becomes an untrusted (negative) pixel.
 
+### Compression and Durin
+
+Durin reads images compressed with bitshuffle/LZ4 (the default) or not compressed. **It cannot read
+bitshuffle/Zstandard**: from `NXmxLegacy` it returns noise without reporting an error, or crashes. Set
+`compression` to `bslz4` for data to be processed with it. The Jungfraujoch XDS plugin reads both. In the
+`NXmxVDS` and `NXmxIntegrated` layouts Durin needs the bitshuffle HDF5 filter, compiled in
+(`make use_BITSHUFFLE=yes`) or found through `HDF5_PLUGIN_PATH`; `NXmxLegacy` needs neither.
+
+### Lost images in `NXmxLegacy`
+
+For an image that never reached the writer both plugins report that the frame cannot be opened (error -2),
+and every other frame keeps its number. This needs files written by Jungfraujoch later than 1.0.2: earlier
+versions ended a data file at the last image that arrived, and Durin, which counts frames through the
+lengths of the data files, takes every later frame of such a run for an earlier one, at the wrong angle.
+If a whole data file is absent it does not read the run at all. The Jungfraujoch plugin reads those files
+correctly too. `NXmxVDS` is not affected.
+
+### How this is tested
+
+`tests/e2e/durin/run.sh <build dir>` writes files of known content with the Jungfraujoch writer, reads them
+through Durin (the Global Phasing fork, at a fixed commit) and the Jungfraujoch plugin as XDS would, and
+compares the header and every pixel of every frame: all pixel types, compressions and layouts, several data
+files, masked and saturated pixels. XDS is not needed. Build the targets `jfjoch_plugin_test_files` and
+`jfjoch_xds_plugin` first.
+
 ## DIALS
 
 Tested regularly against DIALS (currently 3.27.0), including the `xia2.ssx` pipeline for serial

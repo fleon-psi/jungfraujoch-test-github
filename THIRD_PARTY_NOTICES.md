@@ -87,13 +87,13 @@ These live in the source tree (see the path) rather than being fetched; traccc, 
 
 ## Data files in the repository
 
-Not code and not linked into any binary: input files of the battery's timing benchmark
-(`tools/battery/timing.json`), kept verbatim as downloaded.
+Not code and not linked into any binary: input files of the battery's timing benchmark and end-to-end
+test (`tools/battery/timing.json`, `e2e.json`), kept verbatim as downloaded.
 
 | Component | Path | Copyright | License (SPDX) | License text |
 |---|---|---|---|---|
 | [AlphaFold Protein Structure Database](https://alphafold.ebi.ac.uk/) predictions AF-P68082-F1, AF-P62894-F1, AF-P17090-F1, AF-P32322-F1 and AF-Q65MG6-F1 (v6), with their predicted aligned error | `tools/battery/models/AF-*` | DeepMind Technologies Limited; EMBL-EBI | CC-BY-4.0 | [alphafold-db.txt](licenses/alphafold-db.txt) |
-| [wwPDB](https://www.wwpdb.org/) entries 4DC8, 4NWV, 9GJX, 9S02 and 9ZLO, deposited coordinates (mmCIF as the [RCSB PDB](https://www.rcsb.org/) serves them) | `tools/battery/models/pdb/` | the depositors; the wwPDB | CC0-1.0 | [wwPDB usage policy](https://www.wwpdb.org/about/usage-policies) |
+| [wwPDB](https://www.wwpdb.org/) entries 4DC8, 4NWV, 9GJX, 9S02 and 9ZLO, deposited coordinates, and the deposited structure factors of 9ZLO (mmCIF as the [RCSB PDB](https://www.rcsb.org/) serves them) | `tools/battery/models/pdb/` | the depositors; the wwPDB | CC0-1.0 | [wwPDB usage policy](https://www.wwpdb.org/about/usage-policies) |
 
 The deposited entries are the reference models the benchmark's placements are checked against, and
 4NWV's is also moved by a fixed transform at run time to make one start model.

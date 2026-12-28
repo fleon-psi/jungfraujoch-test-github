@@ -19,5 +19,5 @@ public:
     HDF5DataFilePluginDetector(const StartMessage& msg);
     void OpenFile(HDF5File &data_file, const DataMessage& msg, size_t images_per_file) override;
     void Write(const DataMessage& msg, uint64_t image_number) override;
-    void WriteFinal(HDF5File &data_file) override;
+    void WriteFinal(HDF5File &data_file, size_t images) override;
 };

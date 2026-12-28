@@ -3,6 +3,8 @@
 
 #include "../image_analysis/indexing/HarmonicContamination.h"
 #include <catch2/catch_all.hpp>
+#include <Eigen/Dense>
+#include <Eigen/Geometry>
 #include <optional>
 #include <random>
 #include "../writer/HDF5Objects.h"
@@ -16,16 +18,6 @@
 inline double round_err(double x) {
     return std::abs(x - std::round(x));
 }
-
-#ifdef JFJOCH_USE_CUDA
-
-#include <Eigen/Dense>
-#include <Eigen/Geometry>
-
-#include "../image_analysis/indexing/FFTIndexerCPU.h"
-#ifdef JFJOCH_USE_CUDA
-#include "../image_analysis/indexing/FFTIndexerGPU.h"
-#endif
 
 namespace {
     Eigen::Matrix3f MakeRotation(float ax_deg, float ay_deg, float az_deg) {
@@ -206,10 +198,10 @@ TEST_CASE("FFTIndexer","[Indexing]") {
     IndexingSettings settings;
     // The second sizing takes the longest transform.
     const auto [max_cell, d_min] = GENERATE(table<double, double>({{250.0, 2 * M_PI / 3.0}, {1200.0, 1.0}}));
-    settings.Algorithm(IndexingAlgorithmEnum::FFT).FFT_MaxUnitCell_A(max_cell).FFT_HighResolution_A(d_min);
+    settings.Algorithm(IndexingAlgorithmEnum::FFTW).FFT_MaxUnitCell_A(max_cell).FFT_HighResolution_A(d_min);
     experiment.ImportIndexingSettings(settings).SetUnitCell(uc);
 
-    REQUIRE(experiment.GetIndexingAlgorithm() == IndexingAlgorithmEnum::FFT);
+    REQUIRE(experiment.GetIndexingAlgorithm() == IndexingAlgorithmEnum::FFTW);
     REQUIRE(experiment.GetIndexingSettings().GetTolerance() == Catch::Approx(0.1f));
     std::unique_ptr<Indexer> indexer = CreateIndexer(experiment);
     REQUIRE(indexer);
@@ -257,54 +249,6 @@ TEST_CASE("FFTIndexer","[Indexing]") {
     logger.Info("Time: {} ms", std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count());
 }
 
-#ifdef JFJOCH_USE_CUDA
-namespace {
-    struct FFTPeaks : FFTIndexer {
-        static std::vector<FFTResult> Of(FFTIndexer &indexer, const std::vector<Coord> &spots) {
-            (indexer.*&FFTPeaks::ExecuteFFT)(spots, spots.size());
-            return indexer.*&FFTPeaks::result_fft;
-        }
-        static float Reach(FFTIndexer &indexer) {   // the length of a vector that fills the histogram
-            return indexer.*&FFTPeaks::histogram_spacing * static_cast<float>(indexer.*&FFTPeaks::histogram_size);
-        }
-    };
-}
-
-// The peak of every direction as the CPU's, however much of the histogram the spots reach, which is what the GPU's
-// transform starts from, and with the bins in the place of the transform: for want of space where the longest
-// histogram is full, and with more spots than 16 bits count.
-TEST_CASE("FFTIndexer_GPUPeaksAsCPU", "[Indexing]") {
-    if (get_gpu_count() == 0)
-        SKIP("No CUDA GPU present");
-    const auto [max_cell, d_min, reach, count] = GENERATE(table<float, float, float, int>({
-        {500, 2, 0.05, 300}, {500, 2, 0.16, 300}, {500, 2, 0.3, 300}, {500, 2, 0.45, 300}, {500, 2, 0.95, 300},
-        {1200, 1, 0.16, 300}, {1200, 1, 0.99, 300}, {500, 2, 0.05, FFT_MAX_SPOTS}}));
-    CAPTURE(max_cell, d_min, reach, count);
-    IndexingSettings settings;
-    settings.Algorithm(IndexingAlgorithmEnum::FFT).FFT_MaxUnitCell_A(max_cell).FFT_HighResolution_A(d_min)
-            .FFT_NumVectors(1000);
-    FFTIndexerGPU gpu(settings);
-    FFTIndexerCPU cpu(settings);
-
-    std::mt19937 rng(1);
-    std::normal_distribution<float> normal;
-    std::vector<Coord> spots;
-    for (int i = 0; i < count; i++) {
-        const Coord q(normal(rng), normal(rng), normal(rng));
-        spots.push_back(q * (reach * FFTPeaks::Reach(gpu) * (i == 0 ? 1.0f : 0.8f) / q.Length()));
-    }
-    const std::vector<FFTResult> a = FFTPeaks::Of(gpu, spots), b = FFTPeaks::Of(cpu, spots);
-    REQUIRE(a.size() == b.size());
-    float largest = 0;
-    for (const FFTResult &r : b)
-        largest = std::max(largest, r.magnitude);
-    int different = 0;   // a few are: the two do not round every spot at the edge of a bin into the same one
-    for (size_t i = 0; i < a.size(); i++)
-        different += std::abs(a[i].length - b[i].length) > 0.1f || std::abs(a[i].magnitude - b[i].magnitude) > 1e-4f * largest;
-    CHECK(different <= 100);
-}
-#endif
-
 TEST_CASE("FFTIndexer_AxisLongerThanTheBound","[Indexing]") {
     // The projected histogram is sampled at 1/(2*max length), so an axis between the bound and twice it
     // folds back to 2*bound - L: a 360 A axis searched to 250 A peaks at 140 A. The fold must be undone,
@@ -314,7 +258,7 @@ TEST_CASE("FFTIndexer_AxisLongerThanTheBound","[Indexing]") {
 
     DiffractionExperiment experiment;
     IndexingSettings settings;
-    settings.Algorithm(IndexingAlgorithmEnum::FFT)
+    settings.Algorithm(IndexingAlgorithmEnum::FFTW)
             .FFT_MaxUnitCell_A(250.0).FFT_HighResolution_A(2 * M_PI / 3.0);
     experiment.ImportIndexingSettings(settings);
     std::unique_ptr<Indexer> indexer = CreateIndexer(experiment);
@@ -395,7 +339,7 @@ TEST_CASE("FFTIndexer_CentredReferenceCell","[Indexing]") {
     auto index_with = [&](const UnitCell &reference) {
         DiffractionExperiment experiment;
         IndexingSettings settings;
-        settings.Algorithm(IndexingAlgorithmEnum::FFT)
+        settings.Algorithm(IndexingAlgorithmEnum::FFTW)
                 .FFT_MaxUnitCell_A(250.0).FFT_HighResolution_A(2 * M_PI / 3.0);
         experiment.ImportIndexingSettings(settings).SetUnitCell(reference);
         std::unique_ptr<Indexer> indexer = CreateIndexer(experiment);
@@ -435,7 +379,7 @@ TEST_CASE("FFTIndexer_SpindleSeverity", "[Indexing][Spindle]") {
     experiment.Goniometer(GoniometerAxis("omega", 0, 0.1f, Coord(1, 0, 0), {}));
 
     IndexingSettings settings;
-    settings.Algorithm(IndexingAlgorithmEnum::FFT)
+    settings.Algorithm(IndexingAlgorithmEnum::FFTW)
             .FFT_MaxUnitCell_A(250.0).FFT_HighResolution_A(2 * M_PI / 3.0);
     experiment.ImportIndexingSettings(settings).SetUnitCell(uc);
 
@@ -603,14 +547,14 @@ TEST_CASE("FFTIndexer_MultiLattice_TwoCrystals_BraggPrediction","[Indexing]") {
     spots.insert(spots.end(), spots_2.begin(), spots_2.end());
 
     IndexingSettings settings;
-    settings.Algorithm(IndexingAlgorithmEnum::FFT)
+    settings.Algorithm(IndexingAlgorithmEnum::FFTW)
             .FFT_MaxUnitCell_A(120.0)
             .FFT_HighResolution_A(2.0f)
             .FFT_NumVectors(1024);
     experiment.ImportIndexingSettings(settings)
               .SetUnitCell(tetragonal_uc);
 
-    REQUIRE(experiment.GetIndexingAlgorithm() == IndexingAlgorithmEnum::FFT);
+    REQUIRE(experiment.GetIndexingAlgorithm() == IndexingAlgorithmEnum::FFTW);
 
     std::unique_ptr<Indexer> indexer = CreateIndexer(experiment);
     REQUIRE(indexer);
@@ -726,9 +670,6 @@ TEST_CASE("FFBIDXIndexer_MultiLattice_TwoCrystals_BraggPrediction","[Indexing]")
     }
 } */
 
-
-#endif
-
 namespace {
     // A frame of pure noise: reciprocal-space vectors of random direction and length between 50 A
     // and 2.5 A, with no periodicity of any kind in them. The seed is fixed, so the frame is the
@@ -760,19 +701,10 @@ namespace {
         return vec;
     }
 
-    std::vector<IndexingAlgorithmEnum> FFTAlgorithms() {
-        std::vector<IndexingAlgorithmEnum> ret;
-#ifdef JFJOCH_USE_CUDA
-        ret.push_back(IndexingAlgorithmEnum::FFT);
-#endif
-        ret.push_back(IndexingAlgorithmEnum::FFTW);
-        return ret;
-    }
-
-    std::unique_ptr<Indexer> MakeFFTIndexer(IndexingAlgorithmEnum algorithm) {
+    std::unique_ptr<Indexer> MakeFFTIndexer() {
         DiffractionExperiment experiment;
         IndexingSettings settings;
-        settings.Algorithm(algorithm).FFT_MaxUnitCell_A(250.0).FFT_HighResolution_A(2 * M_PI / 3.0);
+        settings.Algorithm(IndexingAlgorithmEnum::FFTW).FFT_MaxUnitCell_A(250.0).FFT_HighResolution_A(2 * M_PI / 3.0);
         experiment.ImportIndexingSettings(settings);
         return CreateIndexer(experiment);
     }
@@ -822,33 +754,31 @@ TEST_CASE("FFTIndexer_ShortRowsBelowTheFloor","[Indexing]") {
                     vec.push_back(s + Coord(scatter(rng), scatter(rng), scatter(rng)));
             }
 
-    for (const auto algorithm : FFTAlgorithms()) {
-        for (const bool rotation : {true, false}) {
-            DiffractionExperiment experiment;
-            IndexingSettings settings;
-            settings.Algorithm(algorithm).RotationIndexing(rotation);
-            experiment.ImportIndexingSettings(settings);
-            experiment.Goniometer(GoniometerAxis("omega", 0.0f, 0.1f, Coord(1, 0, 0), std::nullopt));
-            std::unique_ptr<Indexer> indexer = CreateIndexer(experiment);
-            REQUIRE(indexer);
+    for (const bool rotation : {true, false}) {
+        DiffractionExperiment experiment;
+        IndexingSettings settings;
+        settings.Algorithm(IndexingAlgorithmEnum::FFTW).RotationIndexing(rotation);
+        experiment.ImportIndexingSettings(settings);
+        experiment.Goniometer(GoniometerAxis("omega", 0.0f, 0.1f, Coord(1, 0, 0), std::nullopt));
+        std::unique_ptr<Indexer> indexer = CreateIndexer(experiment);
+        REQUIRE(indexer);
 
-            const auto result = indexer->Run(vec);
-            REQUIRE(!result.lattice.empty());
-            bool true_cell = false;
-            float shortest = 1e9f;
-            for (const auto &l : result.lattice) {
-                const auto u = l.GetUnitCell();
-                std::array<float, 3> out = {u.a, u.b, u.c};
-                std::sort(out.begin(), out.end());
-                shortest = std::min(shortest, out[0]);
-                true_cell |= std::abs(out[0] - 4.7f) < 0.05f && std::abs(out[1] - 7.8f) < 0.09f
-                             && std::abs(out[2] - 21.0f) < 0.2f;
-            }
-            if (rotation)
-                CHECK(true_cell);
-            else
-                CHECK(shortest >= 10.0f);
+        const auto result = indexer->Run(vec);
+        REQUIRE(!result.lattice.empty());
+        bool true_cell = false;
+        float shortest = 1e9f;
+        for (const auto &l : result.lattice) {
+            const auto u = l.GetUnitCell();
+            std::array<float, 3> out = {u.a, u.b, u.c};
+            std::sort(out.begin(), out.end());
+            shortest = std::min(shortest, out[0]);
+            true_cell |= std::abs(out[0] - 4.7f) < 0.05f && std::abs(out[1] - 7.8f) < 0.09f
+                         && std::abs(out[2] - 21.0f) < 0.2f;
         }
+        if (rotation)
+            CHECK(true_cell);
+        else
+            CHECK(shortest >= 10.0f);
     }
 }
 
@@ -896,21 +826,17 @@ TEST_CASE("FFTIndexer_NoiseFrame", "[Indexing]") {
 
     Logger logger("FFTIndexer_NoiseFrame");
 
-    for (const auto algorithm: FFTAlgorithms()) {
-        INFO("algorithm " << static_cast<int>(algorithm));
-        auto indexer = MakeFFTIndexer(algorithm);
-        REQUIRE(indexer);
+    auto indexer = MakeFFTIndexer();
+    REQUIRE(indexer);
 
-        const auto result = indexer->Run(vec);
-        logger.Info("algorithm {}: {} candidate lattices from noise", static_cast<int>(algorithm),
-                    result.lattice.size());
+    const auto result = indexer->Run(vec);
+    logger.Info("{} candidate lattices from noise", result.lattice.size());
 
-        // Candidates off a junk frame are spurious by construction, and the indexer is allowed to
-        // offer them - the caller scores them. What must not happen is one that looks like a real
-        // crystal: a true lattice takes most of its frame, and these take about 1%.
-        for (const auto &lattice: result.lattice)
-            CHECK(IndexedFraction(vec, lattice, 0.1f) < 0.05f);
-    }
+    // Candidates off a junk frame are spurious by construction, and the indexer is allowed to
+    // offer them - the caller scores them. What must not happen is one that looks like a real
+    // crystal: a true lattice takes most of its frame, and these take about 1%.
+    for (const auto &lattice: result.lattice)
+        CHECK(IndexedFraction(vec, lattice, 0.1f) < 0.05f);
 }
 
 TEST_CASE("FFTIndexer_CoplanarNoiseFrameLeavesTheIndexerUsable", "[Indexing]") {
@@ -925,27 +851,23 @@ TEST_CASE("FFTIndexer_CoplanarNoiseFrameLeavesTheIndexerUsable", "[Indexing]") {
     const auto lattice_spots = LatticeSpots(CrystalLattice(uc));
     Logger logger("FFTIndexer_CoplanarNoiseFrame");
 
-    for (const auto algorithm: FFTAlgorithms()) {
-        INFO("algorithm " << static_cast<int>(algorithm));
-        auto indexer = MakeFFTIndexer(algorithm);
-        REQUIRE(indexer);
+    auto indexer = MakeFFTIndexer();
+    REQUIRE(indexer);
 
-        const auto noise_result = indexer->Run(noise);
-        logger.Info("algorithm {}: {} candidate lattices from coplanar noise",
-                    static_cast<int>(algorithm), noise_result.lattice.size());
-        for (const auto &lattice: noise_result.lattice)
-            CHECK(IndexedFraction(noise, lattice, 0.1f) < 0.05f);
+    const auto noise_result = indexer->Run(noise);
+    logger.Info("{} candidate lattices from coplanar noise", noise_result.lattice.size());
+    for (const auto &lattice: noise_result.lattice)
+        CHECK(IndexedFraction(noise, lattice, 0.1f) < 0.05f);
 
-        const auto result = indexer->Run(lattice_spots);
-        REQUIRE(!result.lattice.empty());
-        const auto found = result.lattice[0].GetUnitCell();
-        std::array<float, 3> lengths = {static_cast<float>(found.a), static_cast<float>(found.b),
-                                        static_cast<float>(found.c)};
-        std::sort(lengths.begin(), lengths.end());
-        CHECK(lengths[0] == Catch::Approx(uc.a).epsilon(0.01));
-        CHECK(lengths[1] == Catch::Approx(uc.b).epsilon(0.01));
-        CHECK(lengths[2] == Catch::Approx(uc.c).epsilon(0.01));
-    }
+    const auto result = indexer->Run(lattice_spots);
+    REQUIRE(!result.lattice.empty());
+    const auto found = result.lattice[0].GetUnitCell();
+    std::array<float, 3> lengths = {static_cast<float>(found.a), static_cast<float>(found.b),
+                                    static_cast<float>(found.c)};
+    std::sort(lengths.begin(), lengths.end());
+    CHECK(lengths[0] == Catch::Approx(uc.a).epsilon(0.01));
+    CHECK(lengths[1] == Catch::Approx(uc.b).epsilon(0.01));
+    CHECK(lengths[2] == Catch::Approx(uc.c).epsilon(0.01));
 }
 
 TEST_CASE("FFTIndexer_ManyNoiseFrames", "[Indexing]") {
@@ -959,16 +881,13 @@ TEST_CASE("FFTIndexer_ManyNoiseFrames", "[Indexing]") {
     // stays out of line and rounds the same way at every call.
     constexpr int FIRST_FRAME = 1628, LAST_FRAME = 1636;
 
-    for (const auto algorithm: FFTAlgorithms()) {
-        INFO("algorithm " << static_cast<int>(algorithm));
-        auto indexer = MakeFFTIndexer(algorithm);
-        REQUIRE(indexer);
+    auto indexer = MakeFFTIndexer();
+    REQUIRE(indexer);
 
-        size_t lattices = 0;
-        for (int frame = FIRST_FRAME; frame <= LAST_FRAME; frame++)
-            lattices += indexer->Run(NoiseCloud(20 + (frame * 37) % 1500, 20260923 + frame)).lattice.size();
-        SUCCEED(lattices << " candidate lattices from noise frames");
-    }
+    size_t lattices = 0;
+    for (int frame = FIRST_FRAME; frame <= LAST_FRAME; frame++)
+        lattices += indexer->Run(NoiseCloud(20 + (frame * 37) % 1500, 20260923 + frame)).lattice.size();
+    SUCCEED(lattices << " candidate lattices from noise frames");
 }
 
 TEST_CASE("FitSupercellProbe", "[SupercellProbe]") {
@@ -1158,7 +1077,6 @@ TEST_CASE("PostIndexingRefinement_CentredFalseOrientationScoresLower", "[Indexin
     CHECK(SameBasis(out[0], truth_p));
 }
 
-#ifdef JFJOCH_USE_CUDA
 TEST_CASE("IndexAndRefine_StillRhombohedralFFBIDX", "[Indexing]") {
     // The per-frame entry point every stills flow goes through (the broker's FPGA and SIMPLON receivers,
     // live rugnux stills, offline rugnux): an R3 crystal in the hexagonal setting, given as its space group
@@ -1207,7 +1125,6 @@ TEST_CASE("IndexAndRefine_StillRhombohedralFFBIDX", "[Indexing]") {
         CHECK(obeying == indexed);
     }
 }
-#endif
 
 TEST_CASE("HarmonicFromEvidence_TripledAxisIsNotAHarmonic", "[Indexing]") {
     // Thirty per cent of the unindexed spots are lattice points at lambda/3 and the null finds one per cent:

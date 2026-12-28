@@ -70,3 +70,29 @@ TEST_CASE("CorrectionSurfaceExact_CloseToPlainSums", "[RotationScale][portable]"
         CHECK(std::fabs(ref2[c] - double(pr[c])) <= 1e-12 * double(pr[c]));
     }
 }
+
+TEST_CASE("SurfaceGroupOrder_SameAtAnyThreadCount", "[RotationScale]") {
+    // Enough terms, and few enough groups, for several chunks of the counting sort.
+    const Surface s = MakeSurface(250000, 4000, 144, 5);
+    const SurfaceGroupTerms ref = SurfaceGroupOrder(s.term, s.parity, s.n_groups, 1);
+    for (size_t nthreads : {2, 3, 8}) {
+        const SurfaceGroupTerms g = SurfaceGroupOrder(s.term, s.parity, s.n_groups, nthreads);
+        for (int par = 0; par < 2; ++par) {
+            CHECK(g.start[par] == ref.start[par]);
+            REQUIRE(g.term[par].size() == ref.term[par].size());
+            CHECK(std::memcmp(g.term[par].data(), ref.term[par].data(),
+                              ref.term[par].size() * sizeof(SurfaceGroupTerms::RefTerm)) == 0);
+        }
+    }
+    // Every group's terms of one parity, in term order.
+    bool in_order = true;
+    for (int par = 0; par < 2; ++par)
+        for (int g = 0; g < s.n_groups; ++g)
+            for (int k = ref.start[par][g]; k < ref.start[par][g + 1]; ++k) {
+                const int at = ref.term[par][k].at;
+                in_order = in_order && s.term[at].group == g && s.parity[at] == par
+                           && (k == ref.start[par][g] || at > ref.term[par][k - 1].at);
+            }
+    CHECK(in_order);
+    CHECK(ref.start[0][s.n_groups] + ref.start[1][s.n_groups] == static_cast<int32_t>(s.term.size()));
+}

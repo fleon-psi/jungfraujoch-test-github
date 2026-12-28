@@ -110,10 +110,12 @@ void HDF5DataFilePluginReflection::WritePerImageGroups() {
     }
 }
 
-void HDF5DataFilePluginReflection::WriteFinal(HDF5File &data_file) {
+void HDF5DataFilePluginReflection::WriteFinal(HDF5File &data_file, size_t images) {
     if (image_count.empty())
         return;
     WritePending();
+    image_offset.resize(images, 0);
+    image_count.resize(images, 0);
     reflection_group->SaveVector("image_reflection_offset", image_offset);
     reflection_group->SaveVector("image_reflection_count", image_count);
     if (per_image_groups)

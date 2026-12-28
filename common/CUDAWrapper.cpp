@@ -203,6 +203,12 @@ bool gpus_are_hidden() {
     return gpus_hidden;
 }
 
+ScopedHideGPUs::ScopedHideGPUs() : hidden_before(gpus_hidden.exchange(true)) {}
+
+ScopedHideGPUs::~ScopedHideGPUs() {
+    gpus_hidden = hidden_before;
+}
+
 std::vector<std::string> get_gpu_names() {
     return {};
 }

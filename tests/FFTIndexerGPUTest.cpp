@@ -4,16 +4,18 @@
 #include <catch2/catch_all.hpp>
 #include "../common/CUDAWrapper.h"
 
-#ifdef JFJOCH_USE_CUDA
-
 #include <random>
 #include <vector>
 
 #include "../common/CrystalLattice.h"
 #include "../image_analysis/indexing/FFTIndexerCPU.h"
 #include "../image_analysis/indexing/FFTIndexerGPU.h"
+#include "GpuParity.h"
 
 namespace {
+
+// Refined from the same spots; the peaks of the two transforms are 1e-6 of a length apart, and the vectors are floats.
+constexpr double LATTICE = 1e-6;
 
 class FFTIndexerCPUProbe : public FFTIndexerCPU {
 public:
@@ -33,9 +35,7 @@ public:
 
 // The CPU engine is the reference for the GPU one: they share the formulas of a spot's bin and of a
 // magnitude (FFTPeakSearch.h), but sum the background and round the transform each in its own way.
-TEST_CASE("FFTIndexerGPU_MatchesTheCPUEngine", "[Indexing][gpu]") {
-    if (get_gpu_count() == 0)
-        SKIP("No CUDA GPU present");
+TEST_CASE("FFTIndexerGPU_MatchesTheCPUEngine", "[gpu][Indexing]") {
 
     IndexingSettings settings;
     settings.Algorithm(IndexingAlgorithmEnum::FFT).FFT_MaxUnitCell_A(250.0).FFT_HighResolution_A(1.5)
@@ -76,8 +76,94 @@ TEST_CASE("FFTIndexerGPU_MatchesTheCPUEngine", "[Indexing][gpu]") {
         else if (std::fabs(g.magnitude - h.magnitude) > 1e-4f * std::max(1.0f, std::fabs(h.magnitude))) ++prom_far;
     }
     UNSCOPED_INFO("directions with another peak bin: " << len_diff << ", prominence beyond 1e-4: " << prom_far);
-    CHECK(len_diff <= D / 1000);
-    CHECK(prom_far == 0);
+    CHECK_PARITY("Indexer FFT", "directions with another peak or height, of 4096", len_diff + prom_far, 4);
 }
 
-#endif
+// The whole indexer, search to refined lattices, on a crystal's frame with spurious spots among its own, on noise, and on
+// the crystal again after a frame of coplanar noise, which has the indexer swap its search grid out and back.
+TEST_CASE("FFTIndexerGPU_LatticesAsCPU", "[gpu][Indexing]") {
+    IndexingSettings settings;
+    settings.Algorithm(IndexingAlgorithmEnum::FFT).FFT_MaxUnitCell_A(250.0).FFT_HighResolution_A(2.0);
+    FFTIndexerCPU cpu(settings);
+    FFTIndexerGPU gpu(settings);
+    DiffractionExperiment experiment;
+    experiment.ImportIndexingSettings(settings);
+    cpu.Setup(experiment);
+    gpu.Setup(experiment);
+
+    std::mt19937 rng(20260917);
+    std::uniform_real_distribution<float> u(-0.4f, 0.4f);
+    std::vector<Coord> crystal, noise, coplanar;
+    const CrystalLattice cl(Coord(31, 20, 8), Coord(-22, 38, 11), Coord(3, -14, 77));
+    for (int h = -9; h <= 9; h++)
+        for (int k = -9; k <= 9; k++)
+            for (int l = -14; l <= 14; l++)
+                if (const Coord q = h * cl.Astar() + k * cl.Bstar() + l * cl.Cstar();
+                    q.Length() < 0.4f && u(rng) > 0.25f)
+                    crystal.push_back(q + Coord(u(rng), u(rng), u(rng)) * 1e-3f);
+    const Coord normal = Coord(0.3f, -0.5f, 0.81f).Normalize();
+    for (int i = 0; i < 800; i++) {
+        noise.emplace_back(u(rng), u(rng), u(rng));
+        coplanar.push_back(noise.back() - normal * (noise.back() * normal));
+        if (i % 8 == 0)
+            crystal.push_back(noise.back());
+    }
+    REQUIRE(crystal.size() > 300);
+
+    for (const std::vector<Coord> &spots : {crystal, noise, coplanar, crystal}) {
+        const auto a = cpu.Run(spots).lattice, b = gpu.Run(spots).lattice;
+        CHECK_PARITY("Indexer FFT", "frames with another number of lattices", a.size() != b.size(), 0);
+        REQUIRE(a.size() == b.size());
+        double difference = 0;
+        for (size_t i = 0; i < a.size(); i++)
+            for (const auto &[x, y] : {std::pair(a[i].Vec0(), b[i].Vec0()), std::pair(a[i].Vec1(), b[i].Vec1()),
+                                       std::pair(a[i].Vec2(), b[i].Vec2())})
+                difference = Larger(difference, (x - y).Length() / x.Length());
+        CHECK_PARITY("Indexer FFT", "lattice vectors, relative", difference, LATTICE);
+    }
+    CHECK_FALSE(gpu.Run(crystal).lattice.empty());
+}
+
+namespace {
+    struct FFTPeaks : FFTIndexer {
+        static std::vector<FFTResult> Of(FFTIndexer &indexer, const std::vector<Coord> &spots) {
+            (indexer.*&FFTPeaks::ExecuteFFT)(spots, spots.size());
+            return indexer.*&FFTPeaks::result_fft;
+        }
+        static float Reach(FFTIndexer &indexer) {   // the length of a vector that fills the histogram
+            return indexer.*&FFTPeaks::histogram_spacing * static_cast<float>(indexer.*&FFTPeaks::histogram_size);
+        }
+    };
+}
+
+// The peak of every direction as the CPU's, however much of the histogram the spots reach, which is what the GPU's
+// transform starts from, and with the bins in the place of the transform: for want of space where the longest
+// histogram is full, and with more spots than 16 bits count.
+TEST_CASE("FFTIndexer_GPUPeaksAsCPU", "[gpu][Indexing]") {
+    const auto [max_cell, d_min, reach, count] = GENERATE(table<float, float, float, int>({
+        {500, 2, 0.05, 300}, {500, 2, 0.16, 300}, {500, 2, 0.3, 300}, {500, 2, 0.45, 300}, {500, 2, 0.95, 300},
+        {1200, 1, 0.16, 300}, {1200, 1, 0.99, 300}, {500, 2, 0.05, FFT_MAX_SPOTS}}));
+    CAPTURE(max_cell, d_min, reach, count);
+    IndexingSettings settings;
+    settings.Algorithm(IndexingAlgorithmEnum::FFT).FFT_MaxUnitCell_A(max_cell).FFT_HighResolution_A(d_min)
+            .FFT_NumVectors(1000);
+    FFTIndexerGPU gpu(settings);
+    FFTIndexerCPU cpu(settings);
+
+    std::mt19937 rng(1);
+    std::normal_distribution<float> normal;
+    std::vector<Coord> spots;
+    for (int i = 0; i < count; i++) {
+        const Coord q(normal(rng), normal(rng), normal(rng));
+        spots.push_back(q * (reach * FFTPeaks::Reach(gpu) * (i == 0 ? 1.0f : 0.8f) / q.Length()));
+    }
+    const std::vector<FFTResult> a = FFTPeaks::Of(gpu, spots), b = FFTPeaks::Of(cpu, spots);
+    REQUIRE(a.size() == b.size());
+    float largest = 0;
+    for (const FFTResult &r : b)
+        largest = std::max(largest, r.magnitude);
+    int different = 0;   // a few are: the two do not round every spot at the edge of a bin into the same one
+    for (size_t i = 0; i < a.size(); i++)
+        different += std::abs(a[i].length - b[i].length) > 0.1f || std::abs(a[i].magnitude - b[i].magnitude) > 1e-4f * largest;
+    CHECK_PARITY("Indexer FFT", "directions with another peak or height, of 1000", different, 4);
+}

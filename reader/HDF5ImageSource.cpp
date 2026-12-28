@@ -125,6 +125,7 @@ HDF5ImageSource::GetDataset(const HDF5ImageLocator::Location &loc) const {
     auto dim = dataspace.GetDimensions();
     if (entry.multichannel)
         entry.channels = dim[1];
+    entry.images = dim[0];
     entry.height = dim[rank - 2];
     entry.width = dim[rank - 1];
     entry.mode = CalcImageMode(datatype.GetElemSize(), datatype.IsFloat(), datatype.IsSigned());
@@ -173,6 +174,17 @@ HDF5ImageSource::GetDataset(const HDF5ImageLocator::Location &loc) const {
     return dataset_cache_.emplace(std::move(key), std::move(entry)).first->second;
 }
 
+bool HDF5ImageSource::IsWritten(const HDF5ImageLocator::Location &loc) const {
+    const auto &ds = GetDataset(loc);
+    if (loc.local_index >= ds.images)
+        return false;
+    if (!ds.direct_chunk)
+        return true;
+    if (ds.multichannel)
+        return ds.dataset->ChunkWritten({loc.local_index, loc.channel, 0, 0});
+    return ds.dataset->ChunkWritten({loc.local_index, 0, 0});
+}
+
 std::optional<HDF5ImageSource::DirectChunk>
 HDF5ImageSource::PrepareDirectRead(const HDF5ImageLocator::Location &loc) const {
     const auto &ds = GetDataset(loc);
@@ -196,8 +208,7 @@ HDF5ImageSource::PrepareDirectRead(const HDF5ImageLocator::Location &loc) const 
     if (i >= ds.chunks.size())
         return {};
     const auto [address, size] = ds.chunks[i];
-    // A chunk nobody ever wrote has no address and no bytes; only HDF5 knows it reads as the fill
-    // value, so hand those back to it.
+    // A chunk nobody ever wrote has no address and no bytes
     if (address == HADDR_UNDEF || size == 0)
         return {};
 

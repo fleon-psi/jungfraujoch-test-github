@@ -11,7 +11,8 @@ machine: the protocol, the REFMAC check, the timing benchmark, how to take timin
 what to send back.
 
 `test_score.py` covers the scoring rules that decide a verdict (stdlib `unittest`, no data and no
-run needed): `cd tools/battery && python3 test_score.py`. `doc_check.py` checks the manifests
+run needed): `cd tools/battery && python3 test_score.py`; `test_e2e.py` does the same for the limits of
+the end-to-end test (with `gemmi`, `numpy` and `h5py`). `doc_check.py` checks the manifests
 against the pages that document their datasets - `open.json` and `multisweep.json` against
 [External test data](../../docs/EXTERNAL_TEST_DATA.md), `still_manifest.json` against its stills
 page, `inhouse.json` against the Arms table below - and exits non-zero on a mismatch (stdlib, no
@@ -498,6 +499,68 @@ crystal holds three copies related by a pseudo-translation, and MR places three 
 MR compares them on every
 reflection (paired residuals, [RUGNUX_REPORT ▸ Molecular replacement](../../docs/RUGNUX_REPORT.md#molecular-replacement))
 and decides P 32 2 1.
+
+### The end-to-end test
+
+`battery.py e2e` runs one open-arm set, 9zlo (first 800 images, 80 deg), through the whole program and
+holds every result to a stated value. CI runs it on every push. It is made to fail: a run that merely
+finishes proves nothing.
+
+```
+tools/battery/e2e_fetch.sh DATA/9zlo                           # 2.4 GB from Zenodo, checked against e2e_data.md5
+$B e2e --rugnux $R [--extra=--no-gpu] [--steps rot,mr] [--threads N] [--label L]
+$B e2e-check RUN                     # a finished run against today's e2e.json
+$B e2e-parity RUN_CPU RUN_GPU        # two runs of one build, file by file
+$B e2e-bless RUN                     # accept the run's values: rewrites e2e.json and e2e_reference.txt
+```
+
+Each command exits with 1 when a check does not hold. The run is an ordinary run directory; the checks are
+in its `e2e_results.json` and `report.md`. The site config needs `runs_root` and the open arm's
+`data_root` only (`site.e2e.json` is the one CI uses). Python needs `gemmi`, `numpy` and `h5py`. No
+network, PDB cache or other program is used.
+
+| step | what runs | what it shows |
+|---|---|---|
+| `rot` | the images, no option but `-e 800` | rotation processing; also against the deposited structure factors and the accepted merge |
+| `remerge` | `--mode scale` on the `_process.h5` of `rot` | the merge from the file is `rot`'s, byte for byte |
+| `mr` | the same with the protein's AlphaFold prediction | the prediction is placed, twice, on the deposited model's structure factors |
+| `null` | the same with a wrong prediction (horse myoglobin) | rugnux refuses it, and nothing of the merge moves |
+| `refine` | `--mode refine` on the placed model (GPU runs only) | R-free comes down |
+| `still` | `--force-still`, 200 images (GPU runs only) | indexing, distance search and merge of stills; also against `rot` and the deposition |
+| `cli` | 18 command lines, most of them wrong | exit codes, messages, which files are written |
+
+`refine` and `still` each take about 10 minutes on 4 cores without a GPU; `--steps rot,still --extra=--no-gpu`
+runs one there all the same. A step needs the ones it reads from in the same command (`mr` needs `rot`
+and `remerge`, `still` needs `rot`).
+
+**Two kinds of limit** (`e2e.json`):
+
+- `right` limits come from outside the program: the deposited cell, the deposited intensities (10 shells,
+  one scale each), a random structure's R, the number of images. They are set by hand and never follow the
+  program. A failure means that the answer is wrong.
+- `blessed` values are those of the accepted version, each with the largest change that is noise (`tol`).
+  A failure means that the result moved. If the change was meant, `e2e-bless` accepts it, and the diff of
+  `e2e.json` and `e2e_reference.txt` goes into the same commit for the reviewer. It refuses a run that breaks
+  a `right` limit, and it never changes a `tol` or a `right` limit.
+
+`e2e_reference.txt` is every 8th reflection of the accepted merge. 99% of them must be within 0.05 sigma.
+
+**Where the tolerances come from.** The same images gave the same report on 2 to 12 threads. The largest
+change in a number was one unit of its last digit, between the CPU and the GPU and between GCC and Clang
+builds. Merged intensities differed by at most 0.07 sigma between any two of: CPU, GPU, GCC, Clang, Rocky
+Linux 8 and Ubuntu 24.04 (whose mathematical library rounds differently), and 99.9% of them by less than
+0.006 sigma. Stills differ more between CPU and GPU (99.9% within 0.4 sigma), and have wider tolerances. The
+tolerances are at least 3 times the largest change seen, and at least one unit of the last digit; those of
+`refine`, where a rounding can change which trial wins, are +-0.01 in R. Set a new one the same way: from
+repeated runs on both devices, not from what a failing run needs.
+
+**A GPU run must have used the GPU.** Without a card, or when another job has filled its memory, rugnux
+goes on with the CPU or leaves a hypothesis untested, and exits with 0. The `device` check fails such a
+run. On a shared machine read it first: the other failures may follow from it.
+
+**Trying the test itself.** `--extra` plants a fault. Each of these must fail: `--extra="--beam-x 2107.5"`,
+`"--detector-distance 252"`, `"--wavelength 0.96"`, `"-S P21212"`, `"--integrator boxsum"`, `"-e 780"` (all
+with `--steps rot`).
 
 ### Stress: hunting crashes that do not reproduce
 

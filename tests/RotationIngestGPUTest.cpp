@@ -4,8 +4,6 @@
 #include <catch2/catch_all.hpp>
 #include "../common/CUDAWrapper.h"
 
-#ifdef JFJOCH_USE_CUDA
-
 #include <algorithm>
 #include <cmath>
 #include <numeric>
@@ -14,6 +12,7 @@
 
 #include "../common/Reflection.h"
 #include "../image_analysis/scale_merge/RotationScaleMergeGPU.h"
+#include "GpuParity.h"
 
 namespace {
 
@@ -61,9 +60,7 @@ struct HostKey { int16_t h, k, l; float img; int32_t idx; float d; };
 
 }  // namespace
 
-TEST_CASE("RotationIngestGPU_SortAndCutMatchHost", "[RotationScale][gpu]") {
-    if (get_gpu_count() == 0)
-        SKIP("no GPU");
+TEST_CASE("RotationIngestGPU_SortAndCutMatchHost", "[gpu][ScaleMerge]") {
     const int n_frames = 60;
     const auto frames = MakeFrames(n_frames, 17);
     std::vector<const Reflection *> ptr(n_frames);
@@ -194,10 +191,10 @@ TEST_CASE("RotationIngestGPU_SortAndCutMatchHost", "[RotationScale][gpu]") {
         gpu.IngestPartiality(no_mosaicity.data(), 0.1, 0.0, 0.5);
         std::vector<float> corr(n_keep);
         gpu.IngestFinish(corr.data());
+        int different = 0;
         for (int i = 0; i < n; ++i)
             if (keep[i])
-                CHECK(corr[new_idx[i]] == all[i]->image_scale_corr);
+                different += corr[new_idx[i]] != all[i]->image_scale_corr;
+        CHECK_PARITY("Scale/merge ingest", "observations out of place or with another correction", different, 0);
     }
 }
-
-#endif

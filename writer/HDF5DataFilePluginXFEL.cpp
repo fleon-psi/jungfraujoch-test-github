@@ -20,11 +20,11 @@ void HDF5DataFilePluginXFEL::Write(const DataMessage &msg, uint64_t image_number
     event_code[image_number] = msg.xfel_event_code.value();
 }
 
-void HDF5DataFilePluginXFEL::WriteFinal(HDF5File &data_file) {
+void HDF5DataFilePluginXFEL::WriteFinal(HDF5File &data_file, size_t images) {
     if (!pulseid.empty()) {
         HDF5Group group(data_file, "/entry/xfel");
         group.NXClass("NXcollection");
-        group.SaveVector("pulseID", pulseid.vec());
-        group.SaveVector("eventCode", event_code.vec());
+        group.SaveVector("pulseID", pulseid.vec(images));
+        group.SaveVector("eventCode", event_code.vec(images));
     }
 }

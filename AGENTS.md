@@ -84,7 +84,8 @@ sits in `frontend/dist/` and the rendered docs.
 
 ## Test
 
-Catch2, one binary `tests/jfjoch_test`. `jfjoch_portable_test` is the `[portable]` subset, built in
+Catch2, `tests/jfjoch_test`; the cases that need a CUDA card are in `jfjoch_gpu_test` (`docs/TESTS.md`).
+`jfjoch_portable_test` is the `[portable]` subset, built in
 every configuration by name (`EXCLUDE_FROM_ALL`), run by the macOS/Windows CI jobs (macOS also runs its
 `[Metal]` cases).
 
@@ -105,6 +106,10 @@ portable modes); CI uses it to produce files that DIALS reads in every NXmx layo
 No lint config exists; follow the code's conventions: namespaces lower_case, classes CamelCase, global
 constants UPPER_CASE.
 
+`tests/e2e/broker/run.sh <jfjoch_broker> [<jfjoch_writer>] [pytest options]` tests the real broker over HTTP
+(pytest, the generated Python client, the mock card; `docs/TESTS.md`). A new API operation or setting needs a
+test there: the suite fails without one.
+
 ### Battery
 
 `tools/battery/battery.py` is the one canonical way to validate rugnux on rotation datasets (open arm:
@@ -123,6 +128,9 @@ quality). Open-arm space groups are scored on the data's own determination, not 
 - **Never start a full battery run (no `--only`/`--tier`) without the owner's go-ahead.**
 - Judge a change against a **persisted baseline run** (site config `baseline`) with `compare`, never
   against numbers remembered from an earlier session.
+- `battery.py e2e` is the end-to-end test CI runs on every push: one public set through the whole program,
+  every result held to a value in `tools/battery/e2e.json`. When a change is meant to move results, run
+  `battery.py e2e-bless RUN` and commit the diff with it; the `right` limits and tolerances are set by hand.
 - The private arm's names, paths and values never enter the repository or a public report.
 - **The held-out battery** (`docs/HELDOUT_TEST_DATA.md`) is kept apart from development by design:
   it measures only as long as nothing is tuned against it. It is run, rarely, and read only by the

@@ -1,0 +1,197 @@
+{
+ "about": "The end-to-end test (README: 'The end-to-end test'; battery.py e2e). Each step is one rugnux run on the images of one open-arm set or on a file an earlier step left. 'right' limits come from outside the program (the deposition, its structure factors, a random structure's R) and are set by hand. 'blessed' values are those of the accepted version, written by battery.py e2e-bless; 'tol' is the largest change that is noise, measured and set by hand (README). 'parity' says how far two runs of one build, the CPU's and the GPU's, may be apart. 'cli' lists what the program must do with a command line: 'fails' (exit code not 0), 'says' (a part of the terminal output), 'writes' (the output files beside the log).",
+ "set": "9zlo",
+ "arm": "open",
+ "parity": {"key_relative": 0.001, "keys": {}, "ignore": ["ANOMALOUS_SITE_", "RIGID_BODY_"], "limits": {"report_keys": {"value": "NONE"}, "reflections_apart": {"value": 0}, "columns_apart": {"value": "NONE"}, "group_and_cell": {"value": "NONE"}, "cell_apart": {"max": 0.001}, "i_over_sigma_apart": {"max": 0.25}, "sigma_apart": {"max": 0.03}, "free_flags_apart": {"value": 0}, "i_over_sigma_apart_999": {"max": 0.03}, "sigma_apart_999": {"max": 0.002}}},
+ "cli": [
+  {"name": "no_input", "args": [], "fails": true, "says": "Usage: rugnux", "writes": [], "bare": true},
+  {"name": "unknown_option", "args": ["--no-such-option", "MASTER"], "fails": true, "says": "Usage: rugnux", "writes": []},
+  {"name": "bad_mode", "args": ["--mode", "foo", "MASTER"], "fails": true, "says": "Invalid --mode: foo", "writes": []},
+  {"name": "bad_number", "args": ["-e", "abc", "MASTER"], "fails": true, "says": "Invalid numeric value for -e: 'abc'", "writes": []},
+  {"name": "bad_cell", "args": ["-C", "1,2,3", "MASTER"], "fails": true, "says": "Invalid unit cell", "writes": []},
+  {"name": "bad_space_group", "args": ["-S", "P99", "MASTER"], "fails": true, "says": "Unknown space group 'P99'", "writes": []},
+  {"name": "start_beyond_the_end", "args": ["-s", "5000", "MASTER"], "fails": true, "says": "No images to process", "writes": []},
+  {"name": "gpu_indexer_without_gpu", "args": ["--no-gpu", "-X", "cuFFT", "MASTER"], "fails": true, "says": "-X cuFFT runs on the GPU only", "writes": []},
+  {"name": "missing_file", "args": ["nosuch_master.h5"], "fails": true, "says": "Input file nosuch_master.h5 does not exist", "writes": []},
+  {"name": "not_a_dataset", "args": ["text.h5"], "fails": true, "says": "text.h5 is in no format rugnux reads", "writes": [], "files": {"text.h5": "hello\n"}},
+  {"name": "no_data_files", "args": ["ASP0887_09_0114_master.h5"], "fails": true, "says": "none of them could be read", "writes": [], "files": {"ASP0887_09_0114_master.h5": "link"}},
+  {"name": "missing_model", "args": ["--model", "nosuch.cif", "MASTER"], "fails": true, "says": "Cannot read the model nosuch.cif", "writes": []},
+  {"name": "scale_raw_images", "args": ["--mode", "scale", "MASTER"], "fails": true, "says": "states no unit cell", "writes": []},
+  {"name": "refine_without_model", "args": ["--mode", "refine", "../../open/9zlo_rot/p.mtz"], "fails": true, "says": "--mode refine refines a model: give it with --model", "writes": []},
+  {"name": "azint_with_a_gap", "args": ["--mode", "azint", "-s", "190", "-e", "210", "ASP0887_09_0114_master.h5"], "fails": false, "says": "images are left out as a gap in the sweep", "writes": ["p_process.h5"], "files": {"ASP0887_09_0114_master.h5": "link", "ASP0887_09_0114_data_000001.h5": "link"}, "datasets": {"/entry/azint/image": [10, 1, 470]}},
+  {"name": "no_merge", "args": ["--no-merge", "-e", "20", "MASTER"], "fails": false, "says": "20 images", "writes": ["p_detector.jpg", "p_detector.tiff", "p_plot.txt", "p_process.h5", "p_report.txt", "p_unmerged.mtz"]},
+  {"name": "no_lattice", "args": ["-e", "20", "--spot-high-resolution", "25", "MASTER"], "fails": true, "says": "No crystal lattice was found", "writes": ["p_detector.jpg", "p_detector.tiff", "p_plot.txt", "p_process.h5", "p_report.txt"]},
+  {"name": "interrupted", "args": ["-e", "100", "MASTER"], "fails": true, "says": "rugnux", "writes": ["p_report.txt"], "interrupt_at": "Step 2", "known_defect": "a run stopped by SIGINT exits 0"}
+ ],
+ "steps": {
+  "rot": {
+   "why": "rotation processing, the bare command on the first 800 images (80 deg)",
+   "args": ["-e", "800", "--write-process-h5"],
+   "right": {
+    "exit_code": {"value": 0},
+    "crash": {"value": "NONE"},
+    "device": {"value": "as asked"},
+    "battery_verdict": {"value": "pass"},
+    "file_problems": {"value": "NONE"},
+    "IMAGES_PROCESSED": {"value": "800"},
+    "IMAGES_INTEGRATED": {"value": "800"},
+    "IMAGES_MERGED": {"value": "800"},
+    "IMAGES_MISSING": {"value": "0"},
+    "IMAGES_UNREADABLE": {"value": "0"},
+    "UNIT_CELL_CONSTANTS": {"value": "38.39 89.98 106.97 90 90 90", "tol": 0.3},
+    "deposited_common": {"min": 22000},
+    "deposited_cc": {"min": 0.967},
+    "deposited_r": {"max": 0.112}
+   },
+   "blessed": {
+    "SPACE_GROUP_NAME": {"value": "P 21 21 21"},
+    "SPACE_GROUP_ALTERNATIVES": {"value": "P 21 2 21"},
+    "SPACE_GROUP_SCREW_UNDETERMINED": {"value": "b"},
+    "PATHOLOGY_FLAGS": {"value": "SUPERCELL_POSSIBLE"},
+    "DOUBLED_CELL_ADOPTED": {"value": "FALSE"},
+    "TWINNING_VERDICT": {"value": "NO_INDICATION"},
+    "ANISOTROPY_VERDICT": {"value": "CANNOT_DETERMINE"},
+    "ICE_RINGS_DETECTED": {"value": "FALSE"},
+    "UNIT_CELL_CONSTANTS": {"value": "38.348 89.847 106.852 90.000 90.000 90.000", "tol": 0.005},
+    "DETECTOR_DISTANCE": {"value": "250.021", "tol": 0.01},
+    "DIRECT_BEAM": {"value": "2102.79 2235.23", "tol": 0.02},
+    "ROTATION_AXIS": {"value": "-0.999996 -0.000501 -0.002832", "tol": 2e-05},
+    "MOSAICITY_DEG": {"value": "0.153", "tol": 0.002},
+    "INCLUDE_RESOLUTION_RANGE": {"value": "45.921 1.654", "tol": 0.003},
+    "FITTED_RESOLUTION": {"value": "1.74", "tol": 0.02},
+    "UNIQUE_REFLECTIONS": {"value": "40981", "tol": 20},
+    "TOTAL_OBSERVATIONS": {"value": "133948", "tol": 50},
+    "OBSERVATIONS_REJECTED": {"value": 0, "tol": 2},
+    "COMPLETENESS": {"value": "90.6", "tol": 0.1},
+    "MULTIPLICITY": {"value": "3.27", "tol": 0.01},
+    "I_OVER_SIGMA": {"value": "7.65", "tol": 0.02},
+    "R_MEAS": {"value": "0.0952", "tol": 0.0003},
+    "LOWRES_R_MEAS": {"value": "0.03", "tol": 0.002},
+    "CC_HALF": {"value": "0.9985", "tol": 0.0002},
+    "HIGHRES_CC_HALF": {"value": "0.202", "tol": 0.004},
+    "ISA": {"value": "38.54", "tol": 0.2},
+    "ERROR_MODEL_A": {"value": "0.9958", "tol": 0.003},
+    "WILSON_B": {"value": "37.02", "tol": 0.1},
+    "SECOND_MOMENT_I": {"value": "2.0322", "tol": 0.003},
+    "MAIN_LATTICE_SPOTS_PCT": {"value": "61.2", "tol": 0.2},
+    "reference_missing": {"max": 2},
+    "reference_i_sigma": {"max": 0.05},
+    "reference_sigma_ratio": {"max": 0.01}
+   }
+  },
+  "remerge": {
+   "why": "the integrated frames merged again: the same merge, byte for byte",
+   "args": ["--mode", "scale"],
+   "input": "../9zlo_rot/p_process.h5",
+   "own_keys": ["VERDICT", "VERDICT_TEXT", "WARNING_COUNT", "PATHOLOGY_FLAGS", "ROTATION_AXIS", "DIRECT_BEAM", "BEAM_CENTRE", "BEAM_CENTRE_SHIFT", "DETECTOR_TILT", "FILE_DIRECT_BEAM", "JFJOCH_DATASET_SETTINGS"],
+   "right": {
+    "exit_code": {"value": 0},
+    "crash": {"value": "NONE"},
+    "device": {"value": "as asked"},
+    "battery_verdict": {"value": "pass"},
+    "file_problems": {"value": "NONE"},
+    "merge_differs": {"value": "NONE"},
+    "keys_moved": {"value": "NONE"}
+   }
+  },
+  "mr": {
+   "why": "the AlphaFold prediction of the protein, two copies to place; the limits of the timing benchmark (timing.json)",
+   "args": ["--mode", "scale", "--no-refine"],
+   "input": "../9zlo_rot/p_process.h5",
+   "model": "models/AF-P17090-F1-model_v6.cif",
+   "right": {
+    "exit_code": {"value": 0},
+    "crash": {"value": "NONE"},
+    "device": {"value": "as asked"},
+    "battery_verdict": {"value": "pass"},
+    "file_problems": {"value": "NONE"},
+    "merge_differs": {"value": "NONE"},
+    "MODEL_PLACEMENT": {"value": "MR"},
+    "MR_SPACE_GROUP": {"value": "P 21 21 21"},
+    "MR_COPIES": {"value": "2"},
+    "R_FREE": {"max": 0.5},
+    "CC_MODEL_CONFIRMED_TO_D_MIN": {"max": 3.0},
+    "placement_cc": {"min": 0.3},
+    "model_files": {"value": "p_model.pdb p_maps.mtz"}
+   },
+   "blessed": {
+    "R_FREE": {"value": "0.4561", "tol": 0.002},
+    "R_WORK": {"value": "0.4422", "tol": 0.002},
+    "R_MODEL_SHELL_SCALED": {"value": "0.4412", "tol": 0.002},
+    "CC_MODEL_OVERALL": {"value": "0.7495", "tol": 0.002},
+    "CC_MODEL_CONFIRMED_TO_D_MIN": {"value": "1.65", "tol": 0.05},
+    "placement_cc": {"value": 0.607, "tol": 0.01}
+   }
+  },
+  "null": {
+   "why": "a wrong prediction (horse myoglobin, all-helical, of the same size): it must be refused and change nothing",
+   "args": ["--mode", "scale", "--no-refine"],
+   "input": "../9zlo_rot/p_process.h5",
+   "model": "models/AF-P68082-F1-model_v6.cif",
+   "right": {
+    "exit_code": {"value": 0},
+    "crash": {"value": "NONE"},
+    "device": {"value": "as asked"},
+    "battery_verdict": {"value": "pass"},
+    "file_problems": {"value": "NONE"},
+    "merge_differs": {"value": "NONE"},
+    "null_verdict": {"value": "NONE"},
+    "MODEL_PLACEMENT": {"value": "NOT_PLACED"},
+    "model_files": {"value": "NONE"}
+   }
+  },
+  "refine": {
+   "why": "the placed model refined against the merge",
+   "gpu_only": "10 minutes on 4 cores, 20 s on a T4",
+   "args": ["--mode", "refine", "--model", "../9zlo_mr/p_model.pdb"],
+   "input": "../9zlo_mr/p.mtz",
+   "right": {
+    "exit_code": {"value": 0},
+    "crash": {"value": "NONE"},
+    "device": {"value": "as asked"},
+    "REFINE": {"value": "PERFORMED"},
+    "REFINE_R_FREE": {"max": 0.32}
+   },
+   "blessed": {
+    "REFINE_R_FREE": {"value": "0.2881", "tol": 0.01},
+    "REFINE_R_WORK": {"value": "0.2626", "tol": 0.01},
+    "REFINE_RMSD_BONDS": {"value": "0.0035", "tol": 0.003},
+    "REFINE_ATOMS": {"value": "2272"}
+   }
+  },
+  "still": {
+   "why": "the first 200 images as unrelated stills, nothing given",
+   "gpu_only": "10 minutes on 4 cores, 60 s on a T4",
+   "args": ["--force-still", "-e", "200"],
+   "parity": {"limits": {"reflections_apart": {"max": 50}, "columns_apart": {"value": "NONE"}, "group_and_cell": {"value": "NONE"}, "cell_apart": {"max": 0.01}, "cc": {"min": 0.999}, "r": {"max": 0.01}}},
+   "right": {
+    "exit_code": {"value": 0},
+    "crash": {"value": "NONE"},
+    "device": {"value": "as asked"},
+    "battery_verdict": {"value": "pass"},
+    "file_problems": {"value": "NONE"},
+    "EXPERIMENT_TYPE": {"value": "STILLS"},
+    "IMAGES_PROCESSED": {"value": "200"},
+    "INDEXING_RATE": {"min": 0.95},
+    "UNIT_CELL_CONSTANTS": {"value": "38.39 89.98 106.97 90 90 90", "tol": 0.6},
+    "deposited_cc": {"min": 0.93},
+    "deposited_r": {"max": 0.19},
+    "rotation_cc": {"min": 0.85}
+   },
+   "blessed": {
+    "SPACE_GROUP_NAME": {"value": "P 21 21 21"},
+    "UNIT_CELL_CONSTANTS": {"value": "38.411 90.392 107.133 90.000 90.000 90.000", "tol": 0.05},
+    "DETECTOR_DISTANCE": {"value": "250.704", "tol": 0.1},
+    "DIRECT_BEAM": {"value": "2102.58 2235.11", "tol": 0.2},
+    "FITTED_RESOLUTION": {"value": "1.83", "tol": 0.03},
+    "UNIQUE_REFLECTIONS": {"value": "17651", "tol": 300},
+    "TOTAL_OBSERVATIONS": {"value": "171834", "tol": 4000},
+    "R_SPLIT": {"value": "0.1269", "tol": 0.003},
+    "CC_HALF_SPLIT": {"value": "0.9829", "tol": 0.002},
+    "I_OVER_SIGMA": {"value": "4.28", "tol": 0.1},
+    "deposited_cc": {"value": 0.955, "tol": 0.003},
+    "rotation_cc": {"value": 0.881, "tol": 0.005}
+   }
+  }
+ }
+}

@@ -53,6 +53,8 @@ void ZMQStream2Pusher::StartDataCollection(StartMessage& message) {
 
     for (int i = 0; i < socket.size(); i++) {
         message.socket_number = i;
+        message.writer_index = i;
+        message.writer_count = socket.size();
         if (i > 0)
             message.write_master_file = false; // Only writer on first socket is asked to write master file
         serializer.SerializeSequenceStart(message);

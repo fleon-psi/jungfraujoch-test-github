@@ -30,6 +30,14 @@ public:
         return v[pos];
     }
 
+    // The vector made up to the given size with the fill value
+    std::vector<T> vec(size_t size) const {
+        std::vector<T> ret = v;
+        if (ret.size() < size)
+            ret.resize(size, fill_value);
+        return ret;
+    }
+
     void reserve(int64_t size) {
         if (size < 0)
             throw JFJochException(JFJochExceptionCategory::InputParameterInvalid, "Negative size for std::vector reserve");

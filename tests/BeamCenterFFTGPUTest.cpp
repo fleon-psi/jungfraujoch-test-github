@@ -4,8 +4,6 @@
 #include <catch2/catch_all.hpp>
 #include "../common/CUDAWrapper.h"
 
-#ifdef JFJOCH_USE_CUDA
-
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -14,8 +12,11 @@
 
 #include "../image_analysis/geom_refinement/BeamCenterFFTCPU.h"
 #include "../image_analysis/geom_refinement/BeamCenterFFTGPU.h"
+#include "GpuParity.h"
 
 namespace {
+
+constexpr double CONVOLUTION = 1e-6;
 
 // An isotropic scattered background about (cx, cy) with a solvent ring, a module gap and a darker
 // sextant - the same shape of image the corpus measurement runs on, at a size a test can afford.
@@ -51,7 +52,7 @@ void CompareShortlist(const std::vector<BeamCenterFFTCandidate> &gpu,
                || (std::isnan(gpu[i].beam_x_pxl) && std::isnan(cpu[i].beam_x_pxl))));
         CHECK(((gpu[i].beam_y_pxl == cpu[i].beam_y_pxl)
                || (std::isnan(gpu[i].beam_y_pxl) && std::isnan(cpu[i].beam_y_pxl))));
-        CHECK(gpu[i].score == Catch::Approx(cpu[i].score).epsilon(1e-5));
+        CHECK_PARITY("Beam-centre FFT", "score of a candidate", std::fabs(gpu[i].score - cpu[i].score), 1e-5);
     }
 }
 
@@ -92,7 +93,7 @@ double ScaledDifference(const std::vector<float> &got, const std::vector<float> 
     for (float v : ref)
         scale = std::max(scale, std::abs(static_cast<double>(v)));
     for (size_t i = 0; i < ref.size(); i++)
-        worst = std::max(worst, std::abs(static_cast<double>(got[i]) - ref[i]));
+        worst = Larger(worst, std::abs(static_cast<double>(got[i]) - ref[i]));
     return scale > 0.0 ? worst / scale : worst;
 }
 
@@ -113,11 +114,7 @@ double ScaledDifference(const std::vector<float> &got, const std::vector<float> 
 // only have come from the transform. A difference in (2) or (3) is now a difference between two
 // implementations of the same formula, which is why (2) and (3) are compared elementwise and
 // exactly rather than through their effect on the answer.
-TEST_CASE("BeamCenterFFTGPU_MatchesTheCPUEngine", "[BeamCenter][BeamCenterFFTGPU]") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping BeamCenterFFTGPU_MatchesTheCPUEngine");
-        return;
-    }
+TEST_CASE("BeamCenterFFTGPU_MatchesTheCPUEngine", "[gpu][BeamCenter]") {
 
     const int64_t w = 1100, h = 900;
     const float cx = 397.25f, cy = 511.5f;
@@ -143,10 +140,10 @@ TEST_CASE("BeamCenterFFTGPU_MatchesTheCPUEngine", "[BeamCenter][BeamCenterFFTGPU
             }
         const auto c = cpu_engine.PointSurfaces(a, m, h, w);
         const auto g = gpu_engine.PointSurfaces(a, m, h, w);
-        CHECK(ScaledDifference(g.C, c.C) < 1e-6);
-        CHECK(ScaledDifference(g.S, c.S) < 1e-6);
-        CHECK(ScaledDifference(g.Q, c.Q) < 1e-6);
-        CHECK(ScaledDifference(g.D, c.D) < 1e-6);
+        CHECK_PARITY("Beam-centre FFT", "convolution, largest difference over the largest term", ScaledDifference(g.C, c.C), CONVOLUTION);
+        CHECK_PARITY("Beam-centre FFT", "convolution, largest difference over the largest term", ScaledDifference(g.S, c.S), CONVOLUTION);
+        CHECK_PARITY("Beam-centre FFT", "convolution, largest difference over the largest term", ScaledDifference(g.Q, c.Q), CONVOLUTION);
+        CHECK_PARITY("Beam-centre FFT", "convolution, largest difference over the largest term", ScaledDifference(g.D, c.D), CONVOLUTION);
 
         // And the two combinations of them, through the one reference implementation: with the same
         // four surfaces in, the formula is the formula.
@@ -172,7 +169,7 @@ TEST_CASE("BeamCenterFFTGPU_MatchesTheCPUEngine", "[BeamCenter][BeamCenterFFTGPU
             if (std::isfinite(rc[i]) && rc[i] > 0.5f * r_max && std::isfinite(rg[i]))
                 peak_worst = std::max(peak_worst,
                                       std::abs(static_cast<double>(rg[i]) - rc[i]));
-        CHECK(peak_worst < 1e-5);
+        CHECK_PARITY("Beam-centre FFT", "score near the peaks", peak_worst, 1e-5);
         // And the gate agrees: over four million centres, the two paths disagree about whether a
         // centre is scored at all only for a handful sitting exactly on the threshold (measured: 7
         // with FFTW on the CPU, 17 with pocketfft, whose float error is FFTW's or lower).
@@ -186,7 +183,7 @@ TEST_CASE("BeamCenterFFTGPU_MatchesTheCPUEngine", "[BeamCenter][BeamCenterFFTGPU
                                                                settings.min_pair_fraction, variance);
         const auto kernel = Compare(device_score, rg);
         CHECK(kernel.gate_mismatches == 0);
-        CHECK(kernel.worst < 1e-6);   // the same formula on the same numbers, so this is exact-ish
+        CHECK_PARITY("Beam-centre FFT", "score kernel on the same convolutions", kernel.worst, 1e-6);
 
         // The device search against the host reference, on one surface. The device path is
         // deterministic, so `PointShortlist` sees exactly the surface `PointScoreSurface` returned
@@ -213,18 +210,14 @@ TEST_CASE("BeamCenterFFTGPU_MatchesTheCPUEngine", "[BeamCenter][BeamCenterFFTGPU
         // The margin is the surface's self-diagnostic, and it is a difference of two scores that sit
         // within a fraction of a percent of each other - the quantity most exposed to a change of
         // transform.
-        CHECK(gpu.margin_point == Catch::Approx(cpu.margin_point).margin(1e-5));
+        CHECK_PARITY("Beam-centre FFT", "margin of the best candidate", std::fabs(gpu.margin_point - cpu.margin_point), 1e-5);
     }
 }
 
 // The same identity test the CPU engine carries, on the device: an exactly centrosymmetric image
 // scores exactly 1 at its centre and the capture lands on that grid point. It is the cheapest
 // check there is for an indexing or sign error that only the device path has.
-TEST_CASE("BeamCenterFFTGPU_RecoversAnExactlySymmetricCentre", "[BeamCenter][BeamCenterFFTGPU]") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping BeamCenterFFTGPU_RecoversAnExactlySymmetricCentre");
-        return;
-    }
+TEST_CASE("BeamCenterFFTGPU_RecoversAnExactlySymmetricCentre", "[gpu][BeamCenter]") {
 
     // Keyed on the canonical member of the +- pair, so the image is exactly its own mirror about
     // (cx, cy) - the same construction the CPU identity test uses.
@@ -257,11 +250,7 @@ TEST_CASE("BeamCenterFFTGPU_RecoversAnExactlySymmetricCentre", "[BeamCenter][Bea
 
 // The card is shared, so the engine has to be able to say that an image will not fit before it
 // starts allocating - that is what sends the capture to the CPU instead of taking the run down.
-TEST_CASE("BeamCenterFFTGPU_SizesItsOwnFootprint", "[BeamCenter][BeamCenterFFTGPU]") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping BeamCenterFFTGPU_SizesItsOwnFootprint");
-        return;
-    }
+TEST_CASE("BeamCenterFFTGPU_SizesItsOwnFootprint", "[gpu][BeamCenter]") {
 
     // A 16 Mpixel detector is the largest this runs on, and it has to be a bounded cost.
     CHECK(BeamCenterFFTGPU::DeviceMemoryNeeded(4148, 4362) < (3ull << 30));
@@ -280,11 +269,7 @@ TEST_CASE("BeamCenterFFTGPU_SizesItsOwnFootprint", "[BeamCenter][BeamCenterFFTGP
 
 // The next smooth length after twice the first width is odd (7203); the other two take the longest rows, of more than
 // 48 kB of shared memory.
-TEST_CASE("BeamCenterFFTGPU_WideImages", "[BeamCenter][BeamCenterFFTGPU]") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping BeamCenterFFTGPU_WideImages");
-        return;
-    }
+TEST_CASE("BeamCenterFFTGPU_WideImages", "[gpu][BeamCenter]") {
     const int64_t w = GENERATE(3601, 6145, 8192), h = 40;
     CAPTURE(w);
     std::mt19937 rng(1);
@@ -294,10 +279,8 @@ TEST_CASE("BeamCenterFFTGPU_WideImages", "[BeamCenter][BeamCenterFFTGPU]") {
     BeamCenterFFTGPU gpu;
     BeamCenterFFTCPU cpu;
     const auto g = gpu.PointSurfaces(a, m, h, w), c = cpu.PointSurfaces(a, m, h, w);
-    CHECK(ScaledDifference(g.C, c.C) < 1e-6);
-    CHECK(ScaledDifference(g.S, c.S) < 1e-6);
-    CHECK(ScaledDifference(g.Q, c.Q) < 1e-6);
-    CHECK(ScaledDifference(g.D, c.D) < 1e-6);
+    CHECK_PARITY("Beam-centre FFT", "convolution, largest difference over the largest term", ScaledDifference(g.C, c.C), CONVOLUTION);
+    CHECK_PARITY("Beam-centre FFT", "convolution, largest difference over the largest term", ScaledDifference(g.S, c.S), CONVOLUTION);
+    CHECK_PARITY("Beam-centre FFT", "convolution, largest difference over the largest term", ScaledDifference(g.Q, c.Q), CONVOLUTION);
+    CHECK_PARITY("Beam-centre FFT", "convolution, largest difference over the largest term", ScaledDifference(g.D, c.D), CONVOLUTION);
 }
-
-#endif

@@ -4,11 +4,10 @@
 #include <catch2/catch_all.hpp>
 #include "../common/CUDAWrapper.h"
 
-#ifdef JFJOCH_USE_CUDA
-
 #include "../image_analysis/spot_finding/ImageSpotFinderGPU.h"
 #include "../image_analysis/spot_finding/ImageSpotFinderCPU.h"
 #include "../image_analysis/image_preprocessing/ImagePreprocessorBufferGPU.h"
+#include "GpuParity.h"
 
 static void fill_test_image(ImagePreprocessorBuffer& buffer, size_t width, size_t height) {
     for (size_t i = 0; i < width * height; i++)
@@ -38,11 +37,7 @@ static std::vector<DiffractionSpot> run_gpu_and_collect_spots(ImagePreprocessorB
 }
 
 // Mirror of ImageSpotFinder_SignalToNoise
-TEST_CASE("ImageSpotFinderGPU_SignalToNoise") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping ImageSpotFinderGPU_SignalToNoise");
-        return;
-    }
+TEST_CASE("ImageSpotFinderGPU_SignalToNoise", "[gpu][SpotFinding]") {
 
     const size_t width = 100, height = 100;
     std::vector<bool> res_mask(width * height, false);
@@ -70,11 +65,7 @@ TEST_CASE("ImageSpotFinderGPU_SignalToNoise") {
     REQUIRE(spots[1].RawCoord().y == 50);
 }
 
-TEST_CASE("ImageSpotFinderGPU_CountThreshold") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping ImageSpotFinderGPU_CountThreshold");
-        return;
-    }
+TEST_CASE("ImageSpotFinderGPU_CountThreshold", "[gpu][SpotFinding]") {
 
     const size_t width = 100, height = 100;
     std::vector<bool> res_mask(width * height, false);
@@ -103,11 +94,7 @@ TEST_CASE("ImageSpotFinderGPU_CountThreshold") {
     REQUIRE(spots[2].RawCoord().y == 75);
 }
 
-TEST_CASE("ImageSpotFinderGPU_20M") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping ImageSpotFinderGPU_20M");
-        return;
-    }
+TEST_CASE("ImageSpotFinderGPU_20M", "[gpu][SpotFinding]") {
 
     const size_t width = 4500, height = 4500;
     std::vector<bool> res_mask(width * height, false);
@@ -144,9 +131,7 @@ TEST_CASE("ImageSpotFinderGPU_20M") {
 // recomputes the background with the pixels found strong by the first pass excluded. A single-pass
 // finder loses the outer pixels of every broad spot, so this comparison fails unless both sides run
 // the same two passes.
-TEST_CASE("ImageSpotFinder_CPU_GPU_Parity", "[ImageSpotFinder]") {
-    if (get_gpu_count() == 0)
-        SKIP("No CUDA GPU present");
+TEST_CASE("ImageSpotFinder_CPU_GPU_Parity", "[gpu][SpotFinding]") {
 
     const size_t width = 100, height = 100;
 
@@ -196,14 +181,9 @@ TEST_CASE("ImageSpotFinder_CPU_GPU_Parity", "[ImageSpotFinder]") {
     REQUIRE(cpu_spots.size() == gpu_spots.size());
     REQUIRE(cpu_spots.size() == 2);   // guard against both finding nothing and "agreeing"
 
-    for (size_t i = 0; i < cpu_spots.size(); i++) {
-        CHECK(cpu_spots[i].RawCoord().x == Catch::Approx(gpu_spots[i].RawCoord().x));
-        CHECK(cpu_spots[i].RawCoord().y == Catch::Approx(gpu_spots[i].RawCoord().y));
-        // The pixel set is what the second pass changes, so compare it rather than the centroid,
-        // which stays put for a symmetric spot whether or not the halo was picked up.
-        CHECK(cpu_spots[i].PixelCount() == gpu_spots[i].PixelCount());
-        CHECK(cpu_spots[i].Count() == gpu_spots[i].Count());
-    }
+    // The pixel set and its sum are compared too, not only the centroid, which stays put for a symmetric spot whether
+    // or not the second pass picked up its halo.
+    CHECK_PARITY("Spot finding, local box", "spots only one engine has", DifferentSpots(cpu_spots, gpu_spots), 0);
 
     // Both finders must reach past the bright core into the ring: 49 pixels, not the 25 of the core
     // alone. Without this the comparison above would still pass if both ran a single pass.
@@ -224,9 +204,7 @@ TEST_CASE("ImageSpotFinder_CPU_GPU_Parity", "[ImageSpotFinder]") {
 // spots are placed deep inside a wave rather than at its edges. Values above 46340 are included
 // deliberately: the window keeps a sum of squares, and squaring in 32 bits overflows past that,
 // while a real detector saturates around 1e6.
-TEST_CASE("ImageSpotFinder_CPU_GPU_Parity_TallImage", "[ImageSpotFinder]") {
-    if (get_gpu_count() == 0)
-        SKIP("No CUDA GPU present");
+TEST_CASE("ImageSpotFinder_CPU_GPU_Parity_TallImage", "[gpu][SpotFinding]") {
 
     const size_t width = 128, height = 1024;
 
@@ -268,18 +246,12 @@ TEST_CASE("ImageSpotFinder_CPU_GPU_Parity_TallImage", "[ImageSpotFinder]") {
     const auto gpu_spots = run_gpu_and_collect_spots(gpu_buffer, width, height, settings, res_mask);
 
     REQUIRE(cpu_spots.size() == 3);   // all three found, so "agreeing on nothing" cannot pass
-    REQUIRE(gpu_spots.size() == cpu_spots.size());
-
+    CHECK_PARITY("Spot finding, local box", "spots only one engine has", DifferentSpots(cpu_spots, gpu_spots), 0);
     for (size_t i = 0; i < cpu_spots.size(); i++) {
         INFO("spot " << i);
-        CHECK(cpu_spots[i].RawCoord().x == Catch::Approx(gpu_spots[i].RawCoord().x));
-        CHECK(cpu_spots[i].RawCoord().y == Catch::Approx(gpu_spots[i].RawCoord().y));
-        CHECK(cpu_spots[i].PixelCount() == gpu_spots[i].PixelCount());
-        CHECK(cpu_spots[i].Count() == gpu_spots[i].Count());
         CHECK(cpu_spots[i].PixelCount() == 49);   // core + ring, i.e. the second pass did its job
     }
 }
-
 
 // The local-box SNR test on the knife edge, where the GPU used to answer differently from the CPU.
 // Both compare (in_minus_mean)^2 against var * strong2 computed in float; the CPU compares the
@@ -295,9 +267,7 @@ TEST_CASE("ImageSpotFinder_CPU_GPU_Parity_TallImage", "[ImageSpotFinder]") {
 // The second image is the count threshold: at photon_count_threshold = 0 the CPU still asks for a
 // positive value, the GPU took 0 to mean no threshold. A 0 above a negative background (the
 // checkerboard of -3 and -1, as a pedestal-subtracted detector gives) is 2 sigma above its mean.
-TEST_CASE("ImageSpotFinder_CPU_GPU_Parity_KnifeEdge", "[ImageSpotFinder]") {
-    if (get_gpu_count() == 0)
-        SKIP("No CUDA GPU present");
+TEST_CASE("ImageSpotFinder_CPU_GPU_Parity_KnifeEdge", "[gpu][SpotFinding]") {
 
     const size_t width = 64, height = 64;
     const std::vector<bool> res_mask(width * height, false);
@@ -327,7 +297,7 @@ TEST_CASE("ImageSpotFinder_CPU_GPU_Parity_KnifeEdge", "[ImageSpotFinder]") {
         const auto cpu_spots = cpu.Run(cpu_buffer, settings);
         const auto gpu_spots = run_gpu_and_collect_spots(gpu_buffer, width, height, settings, res_mask);
         CHECK(cpu_spots.size() == expected);
-        CHECK(gpu_spots.size() == cpu_spots.size());
+        CHECK_PARITY("Spot finding, local box", "spots only one engine has", DifferentSpots(cpu_spots, gpu_spots), 0);
     };
 
     SECTION("SNR test with the square past 2^24") {
@@ -337,5 +307,3 @@ TEST_CASE("ImageSpotFinder_CPU_GPU_Parity_KnifeEdge", "[ImageSpotFinder]") {
         run_both(-3, -1, 0, 1.5f, 0);
     }
 }
-
-#endif

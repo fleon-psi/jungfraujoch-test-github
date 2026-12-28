@@ -4,8 +4,6 @@
 #include <catch2/catch_all.hpp>
 #include "../common/CUDAWrapper.h"
 
-#ifdef JFJOCH_USE_CUDA
-
 #include <algorithm>
 #include <cmath>
 #include <complex>
@@ -31,6 +29,7 @@
 #include "../image_analysis/structure_refinement/ModelValidation.h"
 #include "../image_analysis/structure_refinement/RigidBodyRefine.h"
 #include "../writer/RugnuxModelFile.h"
+#include "GpuParity.h"
 
 namespace {
 
@@ -104,7 +103,7 @@ gemmi::Scaling<float> ModelPoints(const char *cryst, double zone) {
     pdb += "END\n";
     const std::string path = "model_scale_gpu_test.pdb";
     std::ofstream(path) << pdb;
-    Logger logger("ModelScaleGPUTest");
+    Logger logger = Logger::Buffered();
     const auto reference = ModelReferenceIntensities(ReadRugnuxModelFile(path), {}, {}, 3.0, logger);
     gemmi::Structure st = gemmi::read_structure_gz(path, gemmi::CoorFormat::Detect);
     std::filesystem::remove(path);
@@ -213,13 +212,16 @@ constexpr double R_TOLERANCE = 1e-5;
 void CheckSameScale(const ModelScaleParams &gpu, const gemmi::Scaling<float> &cpu) {
     const double b_cpu[6] = {cpu.b_star.u11, cpu.b_star.u22, cpu.b_star.u33,
                              cpu.b_star.u12, cpu.b_star.u13, cpu.b_star.u23};
-    CHECK(std::fabs(gpu.k_overall - cpu.k_overall) <= 1e-4 * std::fabs(cpu.k_overall));
+    CHECK_PARITY("Model scale", "overall scale, relative",
+                 std::fabs(gpu.k_overall - cpu.k_overall) / std::fabs(cpu.k_overall), 1e-4);
     // b_star = F B_cart F^T, so a B of 0.001 A^2 is 0.001 / a^2 in it for the longest edge a. Without that
     // floor a fit whose B comes out near zero is held to 1e-4 of almost nothing (a cubic case at B 0.6 A^2
     // differed by 1e-4 A^2).
     const double edge = std::max({cpu.cell.a, cpu.cell.b, cpu.cell.c});
+    double b_star = 0;
     for (int i = 0; i < 6; i++)
-        CHECK(std::fabs(gpu.b_star[i] - b_cpu[i]) <= 1e-4 * MaxAbs(b_cpu) + 1e-3 / (edge * edge));
+        b_star = Larger(b_star, std::fabs(gpu.b_star[i] - b_cpu[i]) / (1e-4 * MaxAbs(b_cpu) + 1e-3 / (edge * edge)));
+    CHECK_PARITY("Model scale", "anisotropic B, over 1e-4 of itself + 0.001 A^2", b_star, 1);
 }
 
 struct Case {
@@ -238,9 +240,7 @@ const Case CASES[] = {
 
 }  // namespace
 
-TEST_CASE("ModelScaleGPU_FitMatchesGemmi", "[ModelValidation][gpu]") {
-    if (get_gpu_count() == 0)
-        SKIP("No GPU");
+TEST_CASE("ModelScaleGPU_FitMatchesGemmi", "[gpu][ModelScale]") {
     for (const Case &c : CASES) {
         INFO(c.name);
         gemmi::UnitCell cell(c.a, c.b, c.c, c.alpha, c.beta, c.gamma);
@@ -264,14 +264,12 @@ TEST_CASE("ModelScaleGPU_FitMatchesGemmi", "[ModelValidation][gpu]") {
                 gemmi::Scaling<float> with_gpu = ref;
                 with_gpu.k_overall = p.k_overall;
                 with_gpu.b_star = {p.b_star[0], p.b_star[1], p.b_star[2], p.b_star[3], p.b_star[4], p.b_star[5]};
-                CHECK(std::fabs(with_gpu.calculate_r_factor() - ref.calculate_r_factor()) < R_TOLERANCE);
+                CHECK_PARITY("Model scale", "R at the fitted scale", std::fabs(with_gpu.calculate_r_factor() - ref.calculate_r_factor()), R_TOLERANCE);
             }
     }
 }
 
-TEST_CASE("ModelScaleGPU_SolventGridMatchesFitModelScale", "[ModelValidation][gpu]") {
-    if (get_gpu_count() == 0)
-        SKIP("No GPU");
+TEST_CASE("ModelScaleGPU_SolventGridMatchesFitModelScale", "[gpu][ModelScale]") {
     for (const Case &c : CASES) {
         INFO(c.name);
         gemmi::UnitCell cell(c.a, c.b, c.c, c.alpha, c.beta, c.gamma);
@@ -285,7 +283,7 @@ TEST_CASE("ModelScaleGPU_SolventGridMatchesFitModelScale", "[ModelValidation][gp
         // The same grid point, so the same doubles - or, on a near-tie another card resolves the other
         // way, a neighbour whose R is the CPU winner's (checked either way).
         const bool same_point = fit.k_sol == cpu.k_sol && fit.b_sol == cpu.b_sol;
-        CHECK(std::fabs(fit.r - report.r_work_fit) < R_TOLERANCE);
+        CHECK_PARITY("Model scale", "R at the fitted scale", std::fabs(fit.r - report.r_work_fit), R_TOLERANCE);
         if (same_point)
             CheckSameScale(fit.scale, cpu);
     }
@@ -293,9 +291,7 @@ TEST_CASE("ModelScaleGPU_SolventGridMatchesFitModelScale", "[ModelValidation][gp
 
 // The rigid body's own sequence on a model's points: FitModelScale once for the zone, then the
 // per-evaluation fit at that solvent pair.
-TEST_CASE("ModelScaleGPU_MatchesGemmiOnAModelsPoints", "[ModelValidation][gpu]") {
-    if (get_gpu_count() == 0)
-        SKIP("No GPU");
+TEST_CASE("ModelScaleGPU_MatchesGemmiOnAModelsPoints", "[gpu][ModelScale]") {
     const char *crysts[] = {
         "CRYST1   40.000   50.000   60.000  90.00  90.00  90.00 P 1           1\n",
         "CRYST1   40.000   50.000   60.000  90.00 100.00  90.00 C 1 2 1       4\n",
@@ -314,7 +310,7 @@ TEST_CASE("ModelScaleGPU_MatchesGemmiOnAModelsPoints", "[ModelValidation][gpu]")
             const ModelSolventFit solvent = gpu.scale.FitSolvent(gpu.fcmol, gpu.fmask);
             // As above: the same grid point, or a near-tie's neighbour at the CPU winner's R.
             const bool same_point = solvent.k_sol == cpu.k_sol && solvent.b_sol == cpu.b_sol;
-            CHECK(std::fabs(solvent.r - report.r_work_fit) < R_TOLERANCE);
+            CHECK_PARITY("Model scale", "R at the fitted scale", std::fabs(solvent.r - report.r_work_fit), R_TOLERANCE);
             // The 6 A zone holds few points, so its B minimum is flat and the last bit of the model's
             // structure factors moves where gemmi's fit stops by more than the parameters' tolerance: there
             // the two fits are held to the same R, as in ModelScaleGPU_FitMatchesGemmi, not the same B.
@@ -335,13 +331,11 @@ TEST_CASE("ModelScaleGPU_MatchesGemmiOnAModelsPoints", "[ModelValidation][gpu]")
             gemmi::Scaling<float> with_gpu = ref;
             with_gpu.k_overall = p.k_overall;
             with_gpu.b_star = {p.b_star[0], p.b_star[1], p.b_star[2], p.b_star[3], p.b_star[4], p.b_star[5]};
-            CHECK(std::fabs(with_gpu.calculate_r_factor() - ref.calculate_r_factor()) < R_TOLERANCE);
+            CHECK_PARITY("Model scale", "R at the fitted scale", std::fabs(with_gpu.calculate_r_factor() - ref.calculate_r_factor()), R_TOLERANCE);
         }
 }
 
-TEST_CASE("ModelScaleGPU_Deterministic", "[ModelValidation][gpu]") {
-    if (get_gpu_count() == 0)
-        SKIP("No GPU");
+TEST_CASE("ModelScaleGPU_Deterministic", "[gpu][ModelScale]") {
     gemmi::UnitCell cell(72, 44, 51, 90, 112, 90);
     gemmi::Scaling<float> cpu = MakeScaling(cell, *gemmi::find_spacegroup_by_name("C 1 2 1"), 2.5);
     GpuPoints gpu(cpu);
@@ -360,9 +354,7 @@ TEST_CASE("ModelScaleGPU_Deterministic", "[ModelValidation][gpu]") {
 
 // What model validation's fits take: FitModelScale's answer, to rounding, from a pool shared by more threads
 // than it has engines - and the same answer, to the bit, whichever engine a fit got.
-TEST_CASE("ModelScaleGPUPool_MatchesFitModelScale", "[ModelValidation][gpu]") {
-    if (get_gpu_count() == 0)
-        SKIP("No GPU");
+TEST_CASE("ModelScaleGPUPool_MatchesFitModelScale", "[gpu][ModelScale]") {
     for (const Case &c : CASES) {
         INFO(c.name);
         gemmi::UnitCell cell(c.a, c.b, c.c, c.alpha, c.beta, c.gamma);
@@ -381,8 +373,8 @@ TEST_CASE("ModelScaleGPUPool_MatchesFitModelScale", "[ModelValidation][gpu]") {
             f.get();
 
         CHECK(gpu_report[0].n_grid == report.n_grid);
-        CHECK(std::fabs(gpu_report[0].r_work_fit - report.r_work_fit) < R_TOLERANCE);
-        CHECK(std::fabs(gpu[0].calculate_r_factor() - cpu.calculate_r_factor()) < R_TOLERANCE);
+        CHECK_PARITY("Model scale", "R at the fitted scale", std::fabs(gpu_report[0].r_work_fit - report.r_work_fit), R_TOLERANCE);
+        CHECK_PARITY("Model scale", "R at the fitted scale", std::fabs(gpu[0].calculate_r_factor() - cpu.calculate_r_factor()), R_TOLERANCE);
         for (size_t i = 1; i < gpu.size(); i++) {
             CHECK(gpu[i].k_sol == gpu[0].k_sol);
             CHECK(gpu[i].b_sol == gpu[0].b_sol);
@@ -395,9 +387,7 @@ TEST_CASE("ModelScaleGPUPool_MatchesFitModelScale", "[ModelValidation][gpu]") {
 // Refinement's robust fit (ModelScaleBox::robust) on the card: the reweighting on the device, the answer
 // FitModelScale's to rounding where one reflection in fifty is a gross outlier - and the same, to the bit, run to
 // run and whichever engine a fit got.
-TEST_CASE("ModelScaleGPUPool_RobustMatchesFitModelScale", "[ModelValidation][gpu]") {
-    if (get_gpu_count() == 0)
-        SKIP("No GPU");
+TEST_CASE("ModelScaleGPUPool_RobustMatchesFitModelScale", "[gpu][ModelScale]") {
     for (const Case &c : CASES) {
         INFO(c.name);
         gemmi::UnitCell cell(c.a, c.b, c.c, c.alpha, c.beta, c.gamma);
@@ -432,9 +422,7 @@ TEST_CASE("ModelScaleGPUPool_RobustMatchesFitModelScale", "[ModelValidation][gpu
 }
 
 // ModelScaling fits past a reflection the solvent cancels exactly (ModelScalingTest.cpp), on the card.
-TEST_CASE("ModelScaleGPUPool_FitsPastAReflectionTheSolventCancelsExactly", "[ModelValidation][gpu]") {
-    if (get_gpu_count() == 0)
-        SKIP("No GPU");
+TEST_CASE("ModelScaleGPUPool_FitsPastAReflectionTheSolventCancelsExactly", "[gpu][ModelScale]") {
     gemmi::UnitCell cell(72, 44, 51, 90, 112, 90);
     gemmi::Scaling<float> scaling = MakeScaling(cell, *gemmi::find_spacegroup_by_name("C 1 2 1"), 2.5);
     // exp(-b_sol s^2) = 1 at s = 0, so at the grid's k_sol = 0.10 the sum is -0.1f + 0.1f = 0 for every b_sol
@@ -450,5 +438,3 @@ TEST_CASE("ModelScaleGPUPool_FitsPastAReflectionTheSolventCancelsExactly", "[Mod
     CHECK(std::isfinite(report.r_work_fit));
     CHECK(std::isfinite(scaling.k_overall));
 }
-
-#endif

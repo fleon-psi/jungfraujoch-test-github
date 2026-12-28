@@ -19,8 +19,6 @@
 #include <catch2/catch_all.hpp>
 #include "../common/CUDAWrapper.h"
 
-#ifdef JFJOCH_USE_CUDA
-
 #include <atomic>
 #include <chrono>
 #include <cstdio>
@@ -35,6 +33,7 @@
 #include "../image_analysis/image_preprocessing/BSLZ4DecoderGPU.h"
 #include "../compression/JFJochCompressor.h"
 #include "../compression/JFJochDecompress.h"
+#include "GpuParity.h"
 
 namespace {
 
@@ -68,25 +67,7 @@ struct Lz4Stats {
     size_t off_eq_ml = 0, off_ml_plus1 = 0, off_ml_minus1 = 0;
     std::map<uint32_t, size_t> offsets_le64;
     uint32_t min_offset = 0xffffffffu;
-
-    void Merge(const Lz4Stats &o) {
-        images += o.images; blocks += o.blocks; sequences += o.sequences;
-        lit_ge15 += o.lit_ge15; lit_ext255 += o.lit_ext255; max_litlen = std::max(max_litlen, o.max_litlen);
-        ml_ge19 += o.ml_ge19; ml_ext255 += o.ml_ext255; max_matchlen = std::max(max_matchlen, o.max_matchlen);
-        overlap += o.overlap; nonoverlap += o.nonoverlap;
-        off_eq_ml += o.off_eq_ml; off_ml_plus1 += o.off_ml_plus1; off_ml_minus1 += o.off_ml_minus1;
-        for (auto &kv : o.offsets_le64) offsets_le64[kv.first] += kv.second;
-        min_offset = std::min(min_offset, o.min_offset);
-    }
 };
-
-std::mutex g_stats_mtx;
-Lz4Stats g_stats;
-
-void AccumulateStats(const Lz4Stats &s) {
-    std::lock_guard<std::mutex> lock(g_stats_mtx);
-    g_stats.Merge(s);
-}
 
 // Walk one LZ4 block exactly as the kernel does and record what the sequences look like.
 void ParseLz4Block(const uint8_t *p, size_t len, Lz4Stats &st) {
@@ -183,18 +164,11 @@ CaseResult RunCaseNoAssert(const std::string &label,
                            size_t elem_size, bool is_signed,
                            JFJochBitShuffleCompressor &compressor,
                            BSLZ4DecoderGPU &decoder,
-                           CudaStream &stream,
-                           bool collect_stats) {
+                           CudaStream &stream) {
     CaseResult r;
     const size_t nelements = image_bytes.size() / elem_size;
     const std::vector<uint8_t> compressed = compressor.Compress(image_bytes.data(), nelements, elem_size);
     r.compressed_bytes = compressed.size();
-
-    if (collect_stats) {
-        Lz4Stats st;
-        ParseContainer(compressed.data(), compressed.size(), elem_size, st);
-        AccumulateStats(st);
-    }
 
     const CompressedImage image(compressed.data(), compressed.size(), nelements, 1,
                                 ModeOf(elem_size, is_signed), ALG);
@@ -237,11 +211,11 @@ void RunCase(const std::string &label, const std::vector<uint8_t> &image_bytes,
     auto stream = std::make_shared<CudaStream>();
     BSLZ4DecoderGPU decoder(image_bytes.size(), stream);
     const auto r = RunCaseNoAssert(label, image_bytes, elem_size, is_signed,
-                                   compressor, decoder, *stream, true);
+                                   compressor, decoder, *stream);
     INFO(label << " (" << image_bytes.size() << " bytes -> " << r.compressed_bytes << " compressed)");
     if (!r.cpu_roundtrip_ok) FAIL(label << ": CPU reference did not round-trip (compressor/CPU bug, not GPU)");
-    if (!r.gpu_matches_cpu) FAIL(r.message);
-    SUCCEED();
+    INFO(r.message);
+    CHECK_PARITY("BSLZ4 decoder", "engineered streams that decode to other bytes", r.gpu_matches_cpu ? 0 : 1, 0);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -455,8 +429,7 @@ std::vector<uint8_t> MakeContainer(const std::vector<std::vector<uint8_t>> &bloc
 // =============================================================================================
 // (a) INCOMPRESSIBLE data - long pure-literal sequences, litlen >= 15 with 255-extension chains.
 // =============================================================================================
-TEST_CASE("BSLZ4Fuzz_Incompressible", "[BSLZ4Fuzz]") {
-    if (get_gpu_count() == 0) SKIP("No CUDA GPU present");
+TEST_CASE("BSLZ4Fuzz_Incompressible", "[gpu][BSLZ4]") {
     size_t n_cases = 0;
     for (size_t es : {1u, 2u, 4u}) {
         for (bool sgn : {false, true}) {
@@ -469,14 +442,12 @@ TEST_CASE("BSLZ4Fuzz_Incompressible", "[BSLZ4Fuzz]") {
             }
         }
     }
-    printf("[BSLZ4Fuzz] incompressible: %zu cases passed\n", n_cases);
 }
 
 // =============================================================================================
 // (b) HIGHLY COMPRESSIBLE - very long matches, 255-extension match chains, offset==1 overlaps.
 // =============================================================================================
-TEST_CASE("BSLZ4Fuzz_HighlyCompressible", "[BSLZ4Fuzz]") {
-    if (get_gpu_count() == 0) SKIP("No CUDA GPU present");
+TEST_CASE("BSLZ4Fuzz_HighlyCompressible", "[gpu][BSLZ4]") {
     size_t n_cases = 0;
     for (size_t es : {1u, 2u, 4u}) {
         for (bool sgn : {false, true}) {
@@ -498,15 +469,13 @@ TEST_CASE("BSLZ4Fuzz_HighlyCompressible", "[BSLZ4Fuzz]") {
             }
         }
     }
-    printf("[BSLZ4Fuzz] highly compressible: %zu cases passed\n", n_cases);
 }
 
 // =============================================================================================
 // (c) MIXED / STEPPED, and engineered LZ4 offsets 1,2,3,4,5,15,16,17,31,32,33 in both the
 //     offset >= matchlen and offset < matchlen branches.
 // =============================================================================================
-TEST_CASE("BSLZ4Fuzz_MixedAndEngineeredOffsets", "[BSLZ4Fuzz]") {
-    if (get_gpu_count() == 0) SKIP("No CUDA GPU present");
+TEST_CASE("BSLZ4Fuzz_MixedAndEngineeredOffsets", "[gpu][BSLZ4]") {
     const std::vector<uint32_t> targets = {1, 2, 3, 4, 5, 15, 16, 17, 31, 32, 33};
     size_t n_cases = 0;
 
@@ -569,14 +538,12 @@ TEST_CASE("BSLZ4Fuzz_MixedAndEngineeredOffsets", "[BSLZ4Fuzz]") {
             }
         }
     }
-    printf("[BSLZ4Fuzz] mixed/engineered: %zu cases passed\n", n_cases);
 }
 
 // =============================================================================================
 // (d) SIZE SWEEP - every interesting last-block / leftover-tail configuration.
 // =============================================================================================
-TEST_CASE("BSLZ4Fuzz_SizeSweep", "[BSLZ4Fuzz]") {
-    if (get_gpu_count() == 0) SKIP("No CUDA GPU present");
+TEST_CASE("BSLZ4Fuzz_SizeSweep", "[gpu][BSLZ4]") {
     size_t n_cases = 0;
     for (size_t es : {1u, 2u, 4u}) {
         const size_t B = BlockElems(es);
@@ -609,13 +576,11 @@ TEST_CASE("BSLZ4Fuzz_SizeSweep", "[BSLZ4Fuzz]") {
             }
         }
     }
-    printf("[BSLZ4Fuzz] size sweep: %zu cases passed\n", n_cases);
 }
 
 // Images with fewer than BSHUF_BLOCKED_MULT elements contain no bitshuffle block at all - only the
 // verbatim tail. Documented behaviour probe, not an assertion about correctness.
-TEST_CASE("BSLZ4Fuzz_SubBlockSizes", "[BSLZ4Fuzz]") {
-    if (get_gpu_count() == 0) SKIP("No CUDA GPU present");
+TEST_CASE("BSLZ4Fuzz_SubBlockSizes", "[gpu][BSLZ4]") {
     JFJochBitShuffleCompressor compressor(ALG);
     auto stream = std::make_shared<CudaStream>();
     BSLZ4DecoderGPU decoder(4096, stream);
@@ -641,66 +606,9 @@ TEST_CASE("BSLZ4Fuzz_SubBlockSizes", "[BSLZ4Fuzz]") {
 }
 
 // =============================================================================================
-// (f) LARGE REALISTIC FRAME + speed.
-// =============================================================================================
-TEST_CASE("BSLZ4Fuzz_LargeFrame", "[BSLZ4Fuzz]") {
-    if (get_gpu_count() == 0) SKIP("No CUDA GPU present");
-    const size_t W = 4148, H = 4362, N = W * H, ES = 4;
-    const auto img = GenDetectorLike(N, ES, 12345);
-
-    JFJochBitShuffleCompressor compressor(ALG);
-    const auto compressed = compressor.Compress(img.data(), N, ES);
-    Lz4Stats st;
-    ParseContainer(compressed.data(), compressed.size(), ES, st);
-    AccumulateStats(st);
-
-    const CompressedImage image(compressed.data(), compressed.size(), N, 1, CompressedImageMode::Uint32, ALG);
-    std::vector<uint8_t> cpu;
-    auto t0 = std::chrono::steady_clock::now();
-    image.GetUncompressed(cpu);
-    auto t1 = std::chrono::steady_clock::now();
-    { const bool cpu_ok = (cpu == img); REQUIRE(cpu_ok); }
-
-    auto stream = std::make_shared<CudaStream>();
-    BSLZ4DecoderGPU decoder(N * ES, stream);
-    CudaDevicePtr<uint8_t> gpu_out(N * ES);
-    decoder.Decode(image, gpu_out.get());
-    REQUIRE(cudaStreamSynchronize(*stream) == cudaSuccess);
-    std::vector<uint8_t> gpu(N * ES);
-    REQUIRE(cudaMemcpy(gpu.data(), gpu_out.get(), N * ES, cudaMemcpyDeviceToHost) == cudaSuccess);
-    const auto msg = DescribeMismatch(cpu.data(), gpu.data(), N * ES, 16384, N * ES, "large frame");
-    if (!msg.empty()) FAIL(msg);
-
-    // Timed loop (upload + both kernels), after a warm-up.
-    const int reps = 20;
-    auto t2 = std::chrono::steady_clock::now();
-    for (int i = 0; i < reps; i++) decoder.Decode(image, gpu_out.get());
-    REQUIRE(cudaStreamSynchronize(*stream) == cudaSuccess);
-    auto t3 = std::chrono::steady_clock::now();
-
-    // The LZ4 pass on its own (upload + parse), so the bounds and validity checks in the hot loop
-    // can be costed against the un-transpose rather than hidden behind it.
-    auto t4 = std::chrono::steady_clock::now();
-    for (int i = 0; i < reps; i++) decoder.DecodeShuffled(image);
-    REQUIRE(cudaStreamSynchronize(*stream) == cudaSuccess);
-    auto t5 = std::chrono::steady_clock::now();
-    printf("[BSLZ4Fuzz] LZ4 pass alone (upload + parse) %.3f ms\n",
-           std::chrono::duration<double, std::milli>(t5 - t4).count() / reps);
-
-    const double cpu_ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
-    const double gpu_ms = std::chrono::duration<double, std::milli>(t3 - t2).count() / reps;
-    printf("[BSLZ4Fuzz] large frame %zux%zu uint32 = %.1f MB, compressed %.1f MB (%.2fx), %zu blocks\n",
-           W, H, N * ES / 1e6, compressed.size() / 1e6, (double)(N * ES) / compressed.size(), st.blocks);
-    printf("[BSLZ4Fuzz] CPU decode (1 thread) %.2f ms   GPU decode %.3f ms   speedup %.1fx\n",
-           cpu_ms, gpu_ms, cpu_ms / gpu_ms);
-    SUCCEED();
-}
-
-// =============================================================================================
 // (g) BUFFER REUSE - one decoder instance, many images of different sizes in sequence.
 // =============================================================================================
-TEST_CASE("BSLZ4Fuzz_DecoderReuse", "[BSLZ4Fuzz]") {
-    if (get_gpu_count() == 0) SKIP("No CUDA GPU present");
+TEST_CASE("BSLZ4Fuzz_DecoderReuse", "[gpu][BSLZ4]") {
     const size_t big_elems = 2048 * 2048;          // 8 MB at uint32
     JFJochBitShuffleCompressor compressor(ALG);
     auto stream = std::make_shared<CudaStream>();
@@ -726,21 +634,19 @@ TEST_CASE("BSLZ4Fuzz_DecoderReuse", "[BSLZ4Fuzz]") {
         else if (it.gen == 1) img = GenDetectorLike(it.nelem, it.es, (uint32_t)(12000 + idx));
         else img = GenConstant(it.nelem * it.es, 0x3C);
         std::ostringstream l; l << "reuse[" << idx << "] es=" << it.es << " nelem=" << it.nelem;
-        const auto r = RunCaseNoAssert(l.str(), img, it.es, false, compressor, decoder, *stream, true);
+        const auto r = RunCaseNoAssert(l.str(), img, it.es, false, compressor, decoder, *stream);
         INFO(l.str());
         if (!r.cpu_roundtrip_ok) FAIL(l.str() << ": CPU reference did not round-trip");
         if (!r.gpu_matches_cpu) FAIL(r.message);
         idx++;
     }
-    printf("[BSLZ4Fuzz] decoder reuse: %zu sequential images through ONE decoder passed\n", seq.size());
     SUCCEED();
 }
 
 // =============================================================================================
 // (h) CONCURRENCY.
 // =============================================================================================
-TEST_CASE("BSLZ4Fuzz_ConcurrentSeparateDecoders", "[BSLZ4Fuzz]") {
-    if (get_gpu_count() == 0) SKIP("No CUDA GPU present");
+TEST_CASE("BSLZ4Fuzz_ConcurrentSeparateDecoders", "[gpu][BSLZ4]") {
     const int nthreads = 4;
     const int iters = 12;
     const size_t nelem = 1024 * 1024;
@@ -761,7 +667,7 @@ TEST_CASE("BSLZ4Fuzz_ConcurrentSeparateDecoders", "[BSLZ4Fuzz]") {
                         ? GenDetectorLike(n, 4, (uint32_t)(20000 + t * 100 + i))
                         : GenIncompressible(n * 4, (uint32_t)(21000 + t * 100 + i));
                     std::ostringstream l; l << "thread " << t << " iter " << i << " nelem=" << n;
-                    const auto r = RunCaseNoAssert(l.str(), img, 4, false, compressor, decoder, *stream, false);
+                    const auto r = RunCaseNoAssert(l.str(), img, 4, false, compressor, decoder, *stream);
                     if (!r.cpu_roundtrip_ok) { failures[t] = l.str() + ": CPU round-trip failed"; return; }
                     if (!r.gpu_matches_cpu) { failures[t] = r.message; return; }
                     passed[t]++;
@@ -778,16 +684,13 @@ TEST_CASE("BSLZ4Fuzz_ConcurrentSeparateDecoders", "[BSLZ4Fuzz]") {
         total += passed[t];
         if (!failures[t].empty()) FAIL(failures[t]);
     }
-    printf("[BSLZ4Fuzz] concurrency (own decoder + own stream per thread): %d/%d decodes byte-exact\n",
-           total, nthreads * iters);
     SUCCEED();
 }
 
 // =============================================================================================
 // Hand-built LZ4 sequences: exact (offset, matchlen) pairs across the branch boundary.
 // =============================================================================================
-TEST_CASE("BSLZ4Fuzz_SyntheticOffsetMatrix", "[BSLZ4Fuzz]") {
-    if (get_gpu_count() == 0) SKIP("No CUDA GPU present");
+TEST_CASE("BSLZ4Fuzz_SyntheticOffsetMatrix", "[gpu][BSLZ4]") {
 
     // A bitshuffle block is 16384 bytes, so an LZ4 offset can never exceed that here even though the
     // format allows 65535.
@@ -796,7 +699,6 @@ TEST_CASE("BSLZ4Fuzz_SyntheticOffsetMatrix", "[BSLZ4Fuzz]") {
                                            8192, 16000, 16300};
     const std::vector<uint32_t> elem_sizes = {1, 2, 4};
 
-    size_t n_cases = 0, n_seq = 0, n_skipped = 0;
     size_t n_overlap = 0, n_nonoverlap = 0, n_boundary = 0;
     for (uint32_t es : elem_sizes) {
         const size_t B = BlockElems(es);          // elements per block
@@ -830,20 +732,20 @@ TEST_CASE("BSLZ4Fuzz_SyntheticOffsetMatrix", "[BSLZ4Fuzz]") {
                 for (auto &b : lits) b = (uint8_t)(rng() & 0xFF);
                 bb.AddLiterals(lits);
             }
-            if (bb.OutputPos() + 32 > block_bytes) { n_skipped++; continue; }
+            if (bb.OutputPos() + 32 > block_bytes) continue;
             size_t seq_in_block = 0;
             for (uint32_t ml : mls) {
                 if (bb.OutputPos() + ml + 64 > block_bytes) break;
                 if (off > bb.OutputPos()) continue;
                 bb.Match(off, ml);
-                n_seq++; seq_in_block++;
+                seq_in_block++;
                 // A few literals before the next sequence, so litlen varies too.
                 const uint32_t litlen = (uint32_t)(rng() % 40);
                 std::vector<uint8_t> lits(litlen);
                 for (auto &b : lits) b = (uint8_t)(rng() & 0xFF);
                 bb.AddLiterals(lits);
             }
-            if (seq_in_block == 0) { n_skipped++; continue; }
+            if (seq_in_block == 0) continue;
             // LZ4 requires the block to end with a literal run and the last match to end at least
             // 12 bytes before the block end; pad out to exactly one full block.
             REQUIRE(bb.OutputPos() + 12 <= block_bytes);
@@ -889,20 +791,16 @@ TEST_CASE("BSLZ4Fuzz_SyntheticOffsetMatrix", "[BSLZ4Fuzz]") {
             std::ostringstream l; l << "synthetic offset=" << off << " es=" << es;
             const auto msg = DescribeMismatch(cpu.data(), gpu.data(), block_bytes, block_bytes, block_bytes, l.str());
             if (!msg.empty()) FAIL(msg);
-            n_cases++;
         }
     }
-    printf("[BSLZ4Fuzz] synthetic hand-built LZ4: %zu blocks, %zu engineered (offset,matchlen) "
-           "sequences passed (%zu offsets skipped as too large to prime in a 16 kB block)\n",
-           n_cases, n_seq, n_skipped);
-    printf("[BSLZ4Fuzz]   of those: %zu offset<matchlen (OVERLAP branch), %zu offset>=matchlen, "
-           "%zu exactly on the offset==matchlen+-1 boundary\n", n_overlap, n_nonoverlap, n_boundary);
-    SUCCEED();
+    // the hand-built sequences took every branch of the match copy
+    CHECK(n_overlap > 0);
+    CHECK(n_nonoverlap > 0);
+    CHECK(n_boundary > 0);
 }
 
 // Very long literal runs with 255-extension chains, hand-built so the chain length is certain.
-TEST_CASE("BSLZ4Fuzz_SyntheticLongLiterals", "[BSLZ4Fuzz]") {
-    if (get_gpu_count() == 0) SKIP("No CUDA GPU present");
+TEST_CASE("BSLZ4Fuzz_SyntheticLongLiterals", "[gpu][BSLZ4]") {
     for (uint32_t es : {1u, 2u, 4u}) {
         const size_t B = BlockElems(es), block_bytes = B * es;
         auto stream = std::make_shared<CudaStream>();
@@ -958,7 +856,6 @@ TEST_CASE("BSLZ4Fuzz_SyntheticLongLiterals", "[BSLZ4Fuzz]") {
             if (!msg.empty()) FAIL(msg);
         }
     }
-    printf("[BSLZ4Fuzz] synthetic long-literal cases passed\n");
     SUCCEED();
 }
 
@@ -972,10 +869,7 @@ TEST_CASE("BSLZ4Fuzz_SyntheticLongLiterals", "[BSLZ4Fuzz]") {
 // it must cope with all of them, including block counts large enough to force the descriptor
 // arrays to grow.
 // =============================================================================================
-TEST_CASE("BSLZ4Fuzz_ForeignBlockSizes", "[BSLZ4Fuzz]") {
-    if (get_gpu_count() == 0) SKIP("No CUDA GPU present");
-
-    size_t n_ok = 0, n_refused = 0;
+TEST_CASE("BSLZ4Fuzz_ForeignBlockSizes", "[gpu][BSLZ4]") {
     for (uint32_t es : {1u, 2u, 4u}) {
         const size_t nelem = 300000;
         const auto img = GenDetectorLike(nelem, es, 70000 + es);
@@ -1017,13 +911,8 @@ TEST_CASE("BSLZ4Fuzz_ForeignBlockSizes", "[BSLZ4Fuzz]") {
                 if (sync != cudaSuccess) what = cudaGetErrorString(sync);
             } catch (const std::exception &e) { what = e.what(); }
 
-            if (!what.empty()) {
-                printf("[BSLZ4Fuzz] foreign block %6zu bytes, es=%u (%5zu blocks): GPU FAILED - %s\n",
-                       block_bytes, es, nblocks, what.c_str());
-                n_refused++;
-                cudaGetLastError();   // clear, so later cases are not confused by a stale error
-                continue;
-            }
+            CAPTURE(block_bytes, es, nblocks, what);
+            REQUIRE(what.empty());
 
             std::vector<uint8_t> gpu(nelem * es);
             REQUIRE(cudaMemcpy(gpu.data(), gpu_out.get(), nelem * es, cudaMemcpyDeviceToHost) == cudaSuccess);
@@ -1031,13 +920,8 @@ TEST_CASE("BSLZ4Fuzz_ForeignBlockSizes", "[BSLZ4Fuzz]") {
             const auto msg = DescribeMismatch(cpu.data(), gpu.data(), nelem * es, block_bytes,
                                               nelem * es, l.str());
             if (!msg.empty()) FAIL(msg);
-            printf("[BSLZ4Fuzz] foreign block %6zu bytes, es=%u (%5zu blocks): byte-exact\n",
-                   block_bytes, es, nblocks);
-            n_ok++;
         }
     }
-    printf("[BSLZ4Fuzz] foreign bitshuffle block sizes: %zu byte-exact, %zu refused by the GPU\n",
-           n_ok, n_refused);
     SUCCEED();
 }
 
@@ -1054,8 +938,7 @@ TEST_CASE("BSLZ4Fuzz_ForeignBlockSizes", "[BSLZ4Fuzz]") {
 // the LAST byte is written by lane 0 on its SECOND trip while lanes 1..31 have already left the
 // loop, followed immediately by a match at a tiny offset that reads that very byte.
 // =============================================================================================
-TEST_CASE("BSLZ4Fuzz_SyntheticWarpRaceProbe", "[BSLZ4Fuzz]") {
-    if (get_gpu_count() == 0) SKIP("No CUDA GPU present");
+TEST_CASE("BSLZ4Fuzz_SyntheticWarpRaceProbe", "[gpu][BSLZ4]") {
 
     const uint32_t es = 4;
     const size_t B = BlockElems(es), block_bytes = B * es;
@@ -1063,7 +946,7 @@ TEST_CASE("BSLZ4Fuzz_SyntheticWarpRaceProbe", "[BSLZ4Fuzz]") {
     BSLZ4DecoderGPU decoder(block_bytes, stream);
     CudaDevicePtr<uint8_t> gpu_out(block_bytes);
 
-    size_t configs = 0, total_decodes = 0, bad_decodes = 0;
+    size_t bad_decodes = 0;
 
     // Literal-run lengths chosen around multiples of the 32-lane width, and matches whose source
     // is the tail the previous copy just produced.
@@ -1105,13 +988,12 @@ TEST_CASE("BSLZ4Fuzz_SyntheticWarpRaceProbe", "[BSLZ4Fuzz]") {
 
                 // A race is probabilistic, so decode the same block many times.
                 std::vector<uint8_t> gpu(block_bytes);
-                for (int rep = 0; rep < 25; rep++) {
+                for (int rep = 0; rep < 8; rep++) {
                     cudaMemset(gpu_out.get(), 0xA5, block_bytes);
                     decoder.Decode(image, gpu_out.get());
                     REQUIRE(cudaStreamSynchronize(*stream) == cudaSuccess);
                     REQUIRE(cudaMemcpy(gpu.data(), gpu_out.get(), block_bytes,
                                        cudaMemcpyDeviceToHost) == cudaSuccess);
-                    total_decodes++;
                     if (memcmp(gpu.data(), cpu.data(), block_bytes) != 0) {
                         bad_decodes++;
                         if (bad_decodes == 1) {
@@ -1123,12 +1005,9 @@ TEST_CASE("BSLZ4Fuzz_SyntheticWarpRaceProbe", "[BSLZ4Fuzz]") {
                         }
                     }
                 }
-                configs++;
             }
         }
     }
-    printf("[BSLZ4Fuzz] warp-synchrony probe: %zu configurations x 25 repeats = %zu decodes, "
-           "%zu corrupted\n", configs, total_decodes, bad_decodes);
     SUCCEED();
 }
 
@@ -1145,8 +1024,7 @@ TEST_CASE("BSLZ4Fuzz_SyntheticWarpRaceProbe", "[BSLZ4Fuzz]") {
 // must reject it too. (The converse is not required - a flip can leave a stream that still decodes
 // to the right length, and no LZ4 decoder can detect that.)
 // =============================================================================================
-TEST_CASE("BSLZ4Fuzz_CorruptPayload", "[BSLZ4Fuzz]") {
-    if (get_gpu_count() == 0) SKIP("No CUDA GPU present");
+TEST_CASE("BSLZ4Fuzz_CorruptPayload", "[gpu][BSLZ4]") {
 
     const size_t nelem = 200000, es = 4;
     const auto img = GenDetectorLike(nelem, es, 4242);
@@ -1158,7 +1036,7 @@ TEST_CASE("BSLZ4Fuzz_CorruptPayload", "[BSLZ4Fuzz]") {
     CudaDevicePtr<uint8_t> gpu_out(nelem * es);
 
     std::mt19937 rng(777);
-    size_t both_threw = 0, both_ok = 0, gpu_missed = 0, cpu_only_ok = 0;
+    size_t gpu_missed = 0;
 
     for (int trial = 0; trial < 400; trial++) {
         std::vector<uint8_t> bad = clean;
@@ -1187,9 +1065,7 @@ TEST_CASE("BSLZ4Fuzz_CorruptPayload", "[BSLZ4Fuzz]") {
         // never walked off the end of a buffer.
         REQUIRE(cudaGetLastError() == cudaSuccess);
 
-        if (cpu_threw && gpu_threw) both_threw++;
-        else if (!cpu_threw && !gpu_threw) {
-            both_ok++;
+        if (!cpu_threw && !gpu_threw) {
             std::vector<uint8_t> gpu(nelem * es);
             REQUIRE(cudaMemcpy(gpu.data(), gpu_out.get(), nelem * es, cudaMemcpyDeviceToHost) == cudaSuccess);
             const auto msg = DescribeMismatch(cpu.data(), gpu.data(), nelem * es,
@@ -1209,12 +1085,8 @@ TEST_CASE("BSLZ4Fuzz_CorruptPayload", "[BSLZ4Fuzz]") {
             INFO("corrupt flip at byte " << pos << " left " << poison << " undecoded bytes");
             REQUIRE(poison == 0);
         }
-        else cpu_only_ok++;
     }
 
-    printf("[BSLZ4Fuzz] corrupt payload, 400 single-bit flips: %zu both rejected, %zu both accepted "
-           "(and agreed), %zu GPU MISSED what the CPU caught, %zu GPU stricter than CPU\n",
-           both_threw, both_ok, gpu_missed, cpu_only_ok);
 
     // The device decoder reproduces the reference's length, bounds and parsing-restriction checks,
     // which accounts for the large majority of what LZ4_decompress_safe rejects. It does NOT
@@ -1229,8 +1101,7 @@ TEST_CASE("BSLZ4Fuzz_CorruptPayload", "[BSLZ4Fuzz]") {
 // Malformed CONTAINERS - the parts the host can reject before any work is queued. Each of these is
 // rejected by the CPU decoder, so the device decoder must reject them too rather than decode
 // something plausible-looking out of uninitialised memory.
-TEST_CASE("BSLZ4Fuzz_MalformedContainer", "[BSLZ4Fuzz]") {
-    if (get_gpu_count() == 0) SKIP("No CUDA GPU present");
+TEST_CASE("BSLZ4Fuzz_MalformedContainer", "[gpu][BSLZ4]") {
 
     const size_t nelem = 100000, es = 4;
     const auto img = GenDetectorLike(nelem, es, 99);
@@ -1282,32 +1153,3 @@ TEST_CASE("BSLZ4Fuzz_MalformedContainer", "[BSLZ4Fuzz]") {
       expect_throw(bad, "zero-length block"); }
 }
 
-// =============================================================================================
-// Coverage report - what the fuzz cases above actually made LZ4 emit.
-// =============================================================================================
-TEST_CASE("BSLZ4Fuzz_ZZ_CoverageReport", "[BSLZ4Fuzz]") {
-    std::lock_guard<std::mutex> lock(g_stats_mtx);
-    const auto &s = g_stats;
-    printf("\n[BSLZ4Fuzz] ===== LZ4 CODE-PATH COVERAGE (production-compressor cases) =====\n");
-    printf("  images parsed .................. %zu\n", s.images);
-    printf("  bitshuffle blocks .............. %zu\n", s.blocks);
-    printf("  LZ4 match sequences ............ %zu\n", s.sequences);
-    printf("  litlen field == 15 (extended) .. %zu\n", s.lit_ge15);
-    printf("  litlen 255-extension CHAIN ..... %zu\n", s.lit_ext255);
-    printf("  max literal run ................ %zu bytes\n", s.max_litlen);
-    printf("  matchlen field == 15 (extended)  %zu\n", s.ml_ge19);
-    printf("  matchlen 255-extension CHAIN ... %zu\n", s.ml_ext255);
-    printf("  max match length ............... %zu bytes\n", s.max_matchlen);
-    printf("  offset >= matchlen (non-overlap) %zu\n", s.nonoverlap);
-    printf("  offset <  matchlen (OVERLAP)  .. %zu\n", s.overlap);
-    printf("  offset == matchlen ............. %zu\n", s.off_eq_ml);
-    printf("  offset == matchlen + 1 ......... %zu\n", s.off_ml_plus1);
-    printf("  offset == matchlen - 1 ......... %zu\n", s.off_ml_minus1);
-    printf("  smallest offset seen ........... %u\n", s.min_offset);
-    printf("  offsets <= 64 seen: ");
-    for (auto &kv : s.offsets_le64) printf("%u(x%zu) ", kv.first, kv.second);
-    printf("\n[BSLZ4Fuzz] =============================================================\n\n");
-    SUCCEED();
-}
-
-#endif

@@ -51,12 +51,6 @@ target_link_libraries(jfjoch_portable_test Catch2WithMain JFJochRugnux JFJochRea
                       JFJochWriter JFJochAPIConvert JFJochCommon)
 target_include_directories(jfjoch_portable_test PRIVATE .)
 
-# The CPU vs GPU test of the fast-feedback indexer reads the library's own test spot lists
-IF (JFJOCH_CUDA_AVAILABLE)
-    SET(FFBIDX_SIMPLE_DATA_DIR "${CMAKE_SOURCE_DIR}/image_analysis/indexing/fast-feedback-indexer/data")
-    TARGET_COMPILE_DEFINITIONS(jfjoch_portable_test PRIVATE FFBIDX_SIMPLE_DATA_DIR="${FFBIDX_SIMPLE_DATA_DIR}")
-ENDIF()
-
 IF (JFJOCH_PORTABLE_ONLY)
     RETURN()
 ENDIF()
@@ -100,8 +94,6 @@ ADD_EXECUTABLE(jfjoch_test
         HistogramTest.cpp
         ROIMapTest.cpp
         ROIIntegrationCPUTest.cpp
-        ROIIntegrationGPUTest.cpp
-        BraggIntegrationEngineGPUTest.cpp
         BraggIntegrationEngineCompressedImageTest.cpp
         BraggIntegrationEngineCPUTest.cpp
         BackgroundGainTest.cpp
@@ -176,17 +168,8 @@ ADD_EXECUTABLE(jfjoch_test
         CrystalLatticeTest.cpp
         ResolutionShellsTest.cpp
         ImageSpotFinderCPUTest.cpp
-        ImageSpotFinderGPUTest.cpp
-        BSLZ4DecoderGPUTest.cpp
-        BSLZ4DecoderGPUFuzzTest.cpp
-        ImagePreprocessorGPUFusedTest.cpp
         ImagePreprocessorPixelSumTest.cpp
-        StoredImageDecodeGPUTest.cpp
-        DirectHostReadGPUTest.cpp
-        AdaptiveSpotFinderGPUTest.cpp
-        SpotExtractorGPUParityTest.cpp
-        CUDAMemHelpersTest.cpp
-        CudaHandledErrorTest.cpp
+        GPUWorkBesideTest.cpp
         CalcBraggPredictionTest.cpp
         SpotUtilsTest.cpp
         LatticeSearchTest.cpp
@@ -202,8 +185,6 @@ ADD_EXECUTABLE(jfjoch_test
         PreflightTest.cpp
         ModelValidationTest.cpp
         MolecularReplacementTest.cpp
-        ModelMaskGPUTest.cpp
-        ModelDensityGPUTest.cpp
         RefinementTest.cpp
         RefineOnlyTest.cpp
         SolventSitesTest.cpp
@@ -214,15 +195,11 @@ ADD_EXECUTABLE(jfjoch_test
         SearchSpaceGroupTwinTest.cpp
         SyntheticMergedReflections.h
         XDSPluginTest.cpp
+        LostImagesTest.cpp
         MergeScaleTest.cpp
         AnisotropyAnalysisTest.cpp
         ModelScalingTest.cpp
-        ModelScaleGPUTest.cpp
-        CorrectionSurfaceGPUTest.cpp
         CorrectionSurfaceExactTest.cpp
-        FFTIndexerGPUTest.cpp
-        CudaFFTTest.cpp
-        RotationIngestGPUTest.cpp
         TwinningAnalysisTest.cpp
         TranslationalNCSTest.cpp
         RfreeFlagsTest.cpp
@@ -231,7 +208,6 @@ ADD_EXECUTABLE(jfjoch_test
         WilsonOutliersTest.cpp
         IceRingVerdictTest.cpp
         IceRingIntensityTest.cpp
-        PairSortGPUTest.cpp
         ReindexAmbiguityTest.cpp
         CrystalSettingTest.cpp
         LoadReferenceMtzFreeFlagsTest.cpp
@@ -250,7 +226,6 @@ ADD_EXECUTABLE(jfjoch_test
         RingCentreTest.cpp
         BeamCenterFFTTest.cpp
         CpuFFTTest.cpp
-        BeamCenterFFTGPUTest.cpp
         BearerTokensTest.cpp
         BrokerHttpAuthTest.cpp
         DectrisSimplonClientTest.cpp
@@ -266,8 +241,56 @@ SET_TARGET_PROPERTIES(jfjoch_test PROPERTIES BUILD_RPATH "$ORIGIN/../detector_co
 # What most tests parse, parsed once
 TARGET_PRECOMPILE_HEADERS(jfjoch_test PRIVATE <catch2/catch_all.hpp> <Eigen/Dense> ../common/DiffractionExperiment.h)
 SET_SOURCE_FILES_PROPERTIES(XtalRefineTest.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)   # needs Ceres' CHECK out of the way first
+# Every case that needs a card: the GPU engines against their CPU counterparts, and the device-memory helpers. It fails
+# without a usable GPU (GpuTestMain.cpp). The cases that fill the card are run by a second call, in a process of their
+# own:   ./jfjoch_gpu_test "~[fills-card]" && ./jfjoch_gpu_test "[fills-card]"
 IF (JFJOCH_CUDA_AVAILABLE)
-    TARGET_COMPILE_DEFINITIONS(jfjoch_test PRIVATE FFBIDX_SIMPLE_DATA_DIR="${FFBIDX_SIMPLE_DATA_DIR}")
+    ADD_EXECUTABLE(jfjoch_gpu_test
+            GpuTestMain.cpp
+            GpuParity.h
+            AdaptiveSpotFinderGPUTest.cpp
+            BeamCenterFFTGPUTest.cpp
+            BeamCenterFromBackgroundGPUTest.cpp
+            BraggIntegrationEngineGPUTest.cpp
+            BraggPredictionGPUTest.cpp
+            BSLZ4DecoderGPUFuzzTest.cpp
+            BSLZ4DecoderGPUTest.cpp
+            CorrectionSurfaceGPUTest.cpp
+            CudaFFTTest.cpp
+            CudaHandledErrorTest.cpp
+            CUDAMemHelpersTest.cpp
+            DirectHostReadGPUTest.cpp
+            FFBIDXIndexerGPUTest.cpp
+            FFTIndexerGPUTest.cpp
+            HotPixelFinderGPUTest.cpp
+            ImagePreprocessorGPUFusedTest.cpp
+            ImagePreprocessorPixelSumGPUTest.cpp
+            ImageSpotFinderGPUTest.cpp
+            ModelDensityGPUTest.cpp
+            ModelMaskGPUTest.cpp
+            ModelScaleGPUTest.cpp
+            ModelValidationGPUTest.cpp
+            MolecularReplacementGPUTest.cpp
+            MXAnalysisGPUTest.cpp
+            PairSortGPUTest.cpp
+            PanelLayoutGPUTest.cpp
+            RefinementGPUTest.cpp
+            ROIIntegrationGPUTest.cpp
+            RotationIngestGPUTest.cpp
+            RotationScaleMergeGPUTest.cpp
+            ScaleMergeStatsGPUTest.cpp
+            ShadowFinderGPUTest.cpp
+            SideChainFieldGPUTest.cpp
+            SpotExtractorGPUParityTest.cpp
+            SpotTilesGPUTest.cpp
+            StoredImageDecodeGPUTest.cpp
+    )
+    target_link_libraries(jfjoch_gpu_test Catch2 JFJochRugnux JFJochModelWriter JFJochImageAnalysis JFJochCommon)
+    target_include_directories(jfjoch_gpu_test PRIVATE .)
+    TARGET_PRECOMPILE_HEADERS(jfjoch_gpu_test PRIVATE <catch2/catch_all.hpp> <Eigen/Dense> ../common/DiffractionExperiment.h)
+    # The fast-feedback indexer's cases read the library's own test spot lists
+    TARGET_COMPILE_DEFINITIONS(jfjoch_gpu_test PRIVATE
+            FFBIDX_SIMPLE_DATA_DIR="${CMAKE_SOURCE_DIR}/image_analysis/indexing/fast-feedback-indexer/data")
 ENDIF()
 
 find_package(Threads REQUIRED)
@@ -278,3 +301,7 @@ set_target_properties(enospc_shim PROPERTIES PREFIX "" POSITION_INDEPENDENT_CODE
 
 ADD_EXECUTABLE(jfjoch_hdf5_enospc_test jfjoch_hdf5_enospc_test.cpp)
 target_link_libraries(jfjoch_hdf5_enospc_test Catch2WithMain JFJochWriter)
+
+# Files of known content for the XDS plugin test (e2e/durin/run.sh)
+ADD_EXECUTABLE(jfjoch_plugin_test_files EXCLUDE_FROM_ALL e2e/durin/write_files.cpp)
+TARGET_LINK_LIBRARIES(jfjoch_plugin_test_files JFJochWriter JFJochCommon)

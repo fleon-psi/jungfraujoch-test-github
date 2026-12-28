@@ -12,6 +12,7 @@ import sys
 import gemmi
 
 import depdata_check
+import e2e
 import nullmodel
 import score
 import shelx_check
@@ -429,6 +430,9 @@ def build(run_dir, baseline=None, allow_incomplete=False):
     if os.path.exists(null_path):
         nullmodel.section(doc, json.load(open(null_path)))
     timing.section(doc, res)
+    e2e_path = os.path.join(run_dir, e2e.RESULTS)
+    if os.path.exists(e2e_path):
+        e2e.section(doc, json.load(open(e2e_path)))
     if not res:   # the wrong-model null on its own (battery.py nullmodel): that section is the report
         return doc
 

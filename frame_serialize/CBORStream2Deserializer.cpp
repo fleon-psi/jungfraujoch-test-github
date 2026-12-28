@@ -1264,6 +1264,10 @@ namespace {
                 message.jfjoch_release = j["jfjoch_release"];
             if (j.contains("socket_number"))
                 message.socket_number = j["socket_number"];
+            if (j.contains("writer_index"))
+                message.writer_index = j["writer_index"];
+            if (j.contains("writer_count"))
+                message.writer_count = j["writer_count"];
             if (j.contains("writer_notification_zmq_addr"))
                 message.writer_notification_zmq_addr = j["writer_notification_zmq_addr"];
             if (j.contains("bit_depth_readout"))

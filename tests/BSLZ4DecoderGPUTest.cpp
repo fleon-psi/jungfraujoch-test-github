@@ -4,8 +4,6 @@
 #include <catch2/catch_all.hpp>
 #include "../common/CUDAWrapper.h"
 
-#ifdef JFJOCH_USE_CUDA
-
 #include <random>
 #include <cstring>
 #include <limits>
@@ -13,6 +11,7 @@
 #include "../image_analysis/image_preprocessing/BSLZ4DecoderGPU.h"
 #include "../compression/JFJochCompressor.h"
 #include "../compression/JFJochDecompress.h"
+#include "GpuParity.h"
 
 // The GPU decoder must agree with the CPU one BYTE FOR BYTE, on data produced by our own compressor,
 // for every element size the detectors emit - including the 8-bit DECTRIS modes, which take a
@@ -75,14 +74,12 @@ void RoundTrip(CompressedImageMode mode, size_t width, size_t height, uint32_t s
     REQUIRE(cudaMemcpy(gpu_result.data(), gpu_out.get(), npixels * sizeof(T),
                        cudaMemcpyDeviceToHost) == cudaSuccess);
 
-    REQUIRE(std::memcmp(gpu_result.data(), original.data(), npixels * sizeof(T)) == 0);
+    CHECK_PARITY("BSLZ4 decoder", "pixels that differ from the CPU decoder's", DifferingBits(gpu_result, original), 0);
 }
 
 } // namespace
 
-TEST_CASE("BSLZ4DecoderGPU_MatchesCPU_AllElementSizes", "[BSLZ4DecoderGPU]") {
-    if (get_gpu_count() == 0)
-        SKIP("No CUDA GPU present");
+TEST_CASE("BSLZ4DecoderGPU_MatchesCPU_AllElementSizes", "[gpu][BSLZ4]") {
 
     // Sizes chosen so the last block is partial and the leftover tail (the elements bitshuffle
     // leaves uncompressed because they do not fill a multiple of 8) is non-empty on some of them.
@@ -94,9 +91,7 @@ TEST_CASE("BSLZ4DecoderGPU_MatchesCPU_AllElementSizes", "[BSLZ4DecoderGPU]") {
     RoundTrip<int32_t>(CompressedImageMode::Int32, 1030, 517, 6);
 }
 
-TEST_CASE("BSLZ4DecoderGPU_MatchesCPU_LargeFrame", "[BSLZ4DecoderGPU]") {
-    if (get_gpu_count() == 0)
-        SKIP("No CUDA GPU present");
+TEST_CASE("BSLZ4DecoderGPU_MatchesCPU_LargeFrame", "[gpu][BSLZ4]") {
 
     // Many blocks, so the per-block descriptor scan and the one-warp-per-block launch are exercised
     // at a realistic scale rather than on a handful of blocks.
@@ -105,7 +100,7 @@ TEST_CASE("BSLZ4DecoderGPU_MatchesCPU_LargeFrame", "[BSLZ4DecoderGPU]") {
 
 // A decoder that cannot handle an image must SAY so rather than produce something wrong: the caller
 // relies on Supports() to decide whether the host route is needed.
-TEST_CASE("BSLZ4DecoderGPU_DeclinesWhatItCannotDecode", "[BSLZ4DecoderGPU]") {
+TEST_CASE("BSLZ4DecoderGPU_DeclinesWhatItCannotDecode", "[gpu][BSLZ4]") {
     std::vector<uint8_t> dummy(1024, 0);
     const size_t w = 16, h = 16;
 
@@ -132,9 +127,7 @@ TEST_CASE("BSLZ4DecoderGPU_DeclinesWhatItCannotDecode", "[BSLZ4DecoderGPU]") {
 
 // A malformed container comes off the network or off disk, so it must throw rather than run off
 // the end of a buffer on the device.
-TEST_CASE("BSLZ4DecoderGPU_RejectsMalformed", "[BSLZ4DecoderGPU]") {
-    if (get_gpu_count() == 0)
-        SKIP("No CUDA GPU present");
+TEST_CASE("BSLZ4DecoderGPU_RejectsMalformed", "[gpu][BSLZ4]") {
 
     const size_t width = 128, height = 128, npixels = width * height;
     const auto original = MakeDetectorLikeImage<uint32_t>(npixels, 11);
@@ -155,5 +148,3 @@ TEST_CASE("BSLZ4DecoderGPU_RejectsMalformed", "[BSLZ4DecoderGPU]") {
                                CompressedImageMode::Uint32, CompressionAlgorithm::BSHUF_LZ4);
     CHECK_THROWS(decoder.Decode(stub, gpu_out.get()));
 }
-
-#endif

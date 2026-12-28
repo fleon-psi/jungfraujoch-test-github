@@ -4,8 +4,6 @@
 #include <catch2/catch_all.hpp>
 #include "../common/CUDAWrapper.h"
 
-#ifdef JFJOCH_USE_CUDA
-
 #include <map>
 #include <string>
 #include <vector>
@@ -14,6 +12,7 @@
 #include "../image_analysis/roi/ROIIntegrationGPU.h"
 #include "../image_analysis/image_preprocessing/ImagePreprocessorBufferGPU.h"
 #include "../common/DiffractionExperiment.h"
+#include "GpuParity.h"
 
 namespace {
 DiffractionExperiment make_roi_experiment() {
@@ -37,13 +36,10 @@ void compare_results(const std::map<std::string, ROIMessage> &cpu,
         INFO("ROI " << name);
         REQUIRE(gpu.contains(name));
         const auto &g = gpu.at(name);
-        CHECK(g.sum           == c.sum);
-        CHECK(g.sum_square    == c.sum_square);
-        CHECK(g.max_count     == c.max_count);
-        CHECK(g.pixels        == c.pixels);
-        CHECK(g.x_weighted    == c.x_weighted);
-        CHECK(g.y_weighted    == c.y_weighted);
-        CHECK(g.pixels_masked == c.pixels_masked);
+        const int different = (g.sum != c.sum) + (g.sum_square != c.sum_square) + (g.max_count != c.max_count)
+                              + (g.pixels != c.pixels) + (g.x_weighted != c.x_weighted)
+                              + (g.y_weighted != c.y_weighted) + (g.pixels_masked != c.pixels_masked);
+        CHECK_PARITY("ROI integration", "of a ROI's seven sums, those that differ", different, 0);
     }
 }
 
@@ -105,22 +101,14 @@ void run_and_compare(const DiffractionExperiment &experiment) {
 // The GPU kernel reduces with atomics and two's-complement unsigned accumulators,
 // while the CPU path is a plain serial loop. On identical input every per-ROI
 // statistic must be bit-for-bit identical, so we run both and compare.
-TEST_CASE("ROIIntegrationGPU_MatchesCPU") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping ROIIntegrationGPU_MatchesCPU");
-        return;
-    }
+TEST_CASE("ROIIntegrationGPU_MatchesCPU", "[gpu][ROI]") {
     run_and_compare(make_roi_experiment());
 }
 
 // The same with a panel table: the centre of mass is summed per panel and placed on the plane. Two panels
 // stacked in the image, the second turned by 180 degrees and moved by a fraction of a pixel; a strip of
 // rows below them is on no panel.
-TEST_CASE("ROIIntegrationGPU_MatchesCPU_Panels") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping ROIIntegrationGPU_MatchesCPU_Panels");
-        return;
-    }
+TEST_CASE("ROIIntegrationGPU_MatchesCPU_Panels", "[gpu][ROI]") {
     DetectorModule a = DetectorModule::AsImaged(0, 0, 256, 128);
     DetectorModule b = DetectorModule::AsImaged(0, 128, 256, 128);
     b.ox = 300.25; b.oy = 400.5; b.fx = -1; b.sy = -1;
@@ -132,5 +120,3 @@ TEST_CASE("ROIIntegrationGPU_MatchesCPU_Panels") {
     }});
     run_and_compare(experiment);
 }
-
-#endif

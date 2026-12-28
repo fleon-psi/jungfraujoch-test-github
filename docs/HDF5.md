@@ -92,13 +92,31 @@ master file through external links or virtual datasets; in integrated mode they 
 directly into the single file.
 
 Images are stored chunked (one image per chunk) and compressed with bitshuffle + LZ4 or
-bitshuffle + Zstd. Signed integer image datasets carry `INTx_MIN` as the HDF5 fill value (the
-"masked / no-data" sentinel); unsigned ones are left at HDF5's own fill of 0, because every unsigned
-code is a legitimate count. In the master's virtual dataset the fill is the error marker for both,
-so a data file missing beside a VDS master reads as masked rather than as zero counts. Rugnux's own
-reader goes one step further: the images of a data file that is missing, or cannot be read, are gaps
-it passes over and counts (`IMAGES_MISSING`), named in one warning when the master is opened, and a
-master none of whose data files are there still opens for its metadata.
+bitshuffle + Zstd. The HDF5 fill value of every image dataset is the error marker (`error_value`:
+`INTx_MIN` signed, `UINTx_MAX` unsigned), so a data file missing beside a VDS master reads as masked
+rather than as zero counts. Rugnux's own reader goes one step further: the images of a data file that
+is missing, or cannot be read, are gaps it passes over and counts (`IMAGES_MISSING`), named in one
+warning when the master is opened, and a master none of whose data files are there still opens for its
+metadata.
+
+**Lost images.** An image that was collected but never reached the writer keeps its place, so image `N`
+is always at the position its number says, and the per-image arrays have an entry for it (a fill value).
+Its chunk is not written and takes no space:
+
+| Format | What a reader finds for a lost image |
+|--------|--------------------------------------|
+| **NXmxLegacy** | Every data file but the last of the run holds `images_per_file` images, whichever of them arrived, and `image_nr_low`/`image_nr_high` state that range. Read through HDF5, a lost image is all error marker; a program that reads chunks directly finds a chunk of size zero. A data file none of whose images arrived is written too, with no image in it. |
+| **NXmxVDS** | The same data files, except that one none of whose images arrived is not written. Through the virtual dataset a lost image is all error marker in both cases. |
+| **NXmxIntegrated** | A single dataset as long as the run; a lost image is all error marker, or a chunk of size zero. |
+
+Rugnux and the viewer take a lost image for a gap, as an image of a missing data file.
+
+Files written by Jungfraujoch up to 1.0.2 differ. There a data file ends at the last image that arrived,
+so it can be shorter than `images_per_file`; one with no image is not there in `NXmxLegacy` either, though
+the master links to it; and the content of a lost image is undefined (in practice often zero). In such
+files take the place of an image from `image_nr_low` of its data file, not from the lengths of the files
+before it. An empty data file is also not written if the images come from a `jfjoch_broker` of these
+versions.
 
 > **Signed images and the Neggia XDS plugin.** Neggia dispatches on the size of the pixel in bytes
 > and always casts to an unsigned type, consulting the signedness of the data only for the pixel

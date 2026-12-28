@@ -24,16 +24,16 @@ void HDF5DataFilePluginImageStats::Write(const DataMessage &msg, uint64_t image_
         pixel_sum[image_number] = msg.pixel_sum.value();
 }
 
-void HDF5DataFilePluginImageStats::WriteFinal(HDF5File &data_file) {
+void HDF5DataFilePluginImageStats::WriteFinal(HDF5File &data_file, size_t images) {
     HDF5Group(data_file, "/entry/image").NXClass("NXcollection");
     if (!max_value.empty())
-        data_file.SaveVector("/entry/image/max_value", max_value.vec());
+        data_file.SaveVector("/entry/image/max_value", max_value.vec(images));
     if (!min_value.empty())
-        data_file.SaveVector("/entry/image/min_value", min_value.vec());
+        data_file.SaveVector("/entry/image/min_value", min_value.vec(images));
     if (!error_pixels.empty())
-        data_file.SaveVector("/entry/image/error_pixels", error_pixels.vec());
+        data_file.SaveVector("/entry/image/error_pixels", error_pixels.vec(images));
     if (!saturated_pixels.empty())
-        data_file.SaveVector("/entry/image/saturated_pixels", saturated_pixels.vec());
+        data_file.SaveVector("/entry/image/saturated_pixels", saturated_pixels.vec(images));
     if (!pixel_sum.empty())
-        data_file.SaveVector("/entry/image/pixel_sum", pixel_sum.vec());
+        data_file.SaveVector("/entry/image/pixel_sum", pixel_sum.vec(images));
 }

@@ -19,8 +19,6 @@
 #include <catch2/catch_all.hpp>
 #include "../common/CUDAWrapper.h"
 
-#ifdef JFJOCH_USE_CUDA
-
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -32,6 +30,7 @@
 #include "../image_analysis/image_preprocessing/ImagePreprocessorBufferGPU.h"
 #include "../image_analysis/spot_finding/ImageSpotFinder.h"
 #include "../image_analysis/spot_finding/SpotExtractorGPU.h"
+#include "GpuParity.h"
 
 namespace {
 
@@ -204,18 +203,13 @@ void RequireIdentical(const std::string &what,
                       const std::vector<DiffractionSpot> &cpu,
                       const std::vector<DiffractionSpot> &gpu) {
     INFO(what);
+    CHECK_PARITY("Spot extraction", "spots only one engine has", DifferentSpots(cpu, gpu), 0);
     REQUIRE(gpu.size() == cpu.size());
-    for (size_t i = 0; i < cpu.size(); i++) {
-        INFO("spot " << i << " of " << cpu.size());
-        REQUIRE(gpu[i].PixelCount() == cpu[i].PixelCount());
-        REQUIRE(gpu[i].Count() == cpu[i].Count());
-        REQUIRE(gpu[i].MaxCount() == cpu[i].MaxCount());
-        // RawCoord divides the sums by the photon count, so comparing it compares the sums; a spot
-        // whose photons sum to zero reports (0,0) on both sides by the same branch.
-        const Coord c = cpu[i].RawCoord(), g = gpu[i].RawCoord();
-        REQUIRE(memcmp(&g.x, &c.x, sizeof(float)) == 0);
-        REQUIRE(memcmp(&g.y, &c.y, sizeof(float)) == 0);
-    }
+    size_t out_of_order = 0;
+    for (size_t i = 0; i < cpu.size(); i++)
+        out_of_order += gpu[i].Count() != cpu[i].Count() || gpu[i].RawCoord().x != cpu[i].RawCoord().x
+                        || gpu[i].RawCoord().y != cpu[i].RawCoord().y;
+    CHECK(out_of_order == 0);
 }
 
 std::vector<Frame> RealisticFrames() {
@@ -245,11 +239,7 @@ std::vector<Frame> PathologicalFrames() {
 
 } // namespace
 
-TEST_CASE("SpotExtractorGPU_Parity_RealisticFrames", "[SpotExtractorGPU]") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping SpotExtractorGPU_Parity_RealisticFrames");
-        return;
-    }
+TEST_CASE("SpotExtractorGPU_Parity_RealisticFrames", "[gpu][SpotFinding]") {
     ParityRunner runner;
     const auto settings = ExtractionSettings();
     for (const auto &f : RealisticFrames()) {
@@ -262,11 +252,7 @@ TEST_CASE("SpotExtractorGPU_Parity_RealisticFrames", "[SpotExtractorGPU]") {
 // The occupancy range the extractor has to hold up over, from a nearly empty frame to one pixel
 // short of the give-up threshold, plus the first frame past it (where both sides must return
 // nothing rather than disagree).
-TEST_CASE("SpotExtractorGPU_Parity_OccupancySweep", "[SpotExtractorGPU]") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping SpotExtractorGPU_Parity_OccupancySweep");
-        return;
-    }
+TEST_CASE("SpotExtractorGPU_Parity_OccupancySweep", "[gpu][SpotFinding]") {
     ParityRunner runner;
     const auto settings = ExtractionSettings();
     for (int target : {100, 300, 1000, 3000, 10000, 30000, 65000, 70000}) {
@@ -279,11 +265,7 @@ TEST_CASE("SpotExtractorGPU_Parity_OccupancySweep", "[SpotExtractorGPU]") {
     }
 }
 
-TEST_CASE("SpotExtractorGPU_Parity_Pathological", "[SpotExtractorGPU]") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping SpotExtractorGPU_Parity_Pathological");
-        return;
-    }
+TEST_CASE("SpotExtractorGPU_Parity_Pathological", "[gpu][SpotFinding]") {
     ParityRunner runner;
     for (const auto &f : PathologicalFrames()) {
         runner.Load(f);
@@ -298,11 +280,7 @@ TEST_CASE("SpotExtractorGPU_Parity_Pathological", "[SpotExtractorGPU]") {
     }
 }
 
-TEST_CASE("SpotExtractorGPU_Parity_ResolutionMask", "[SpotExtractorGPU]") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping SpotExtractorGPU_Parity_ResolutionMask");
-        return;
-    }
+TEST_CASE("SpotExtractorGPU_Parity_ResolutionMask", "[gpu][SpotFinding]") {
     ParityRunner runner;
     const auto settings = ExtractionSettings();
     // A resolution band, the shape UpdateMaskResolution really produces: excluding it has to split
@@ -327,11 +305,7 @@ TEST_CASE("SpotExtractorGPU_Parity_ResolutionMask", "[SpotExtractorGPU]") {
 // The extraction is full of atomics and a lock-free union-find, so the same frame has to come back
 // byte-identical however the blocks happen to interleave. Anything less and the spot list - and
 // every result downstream of it - would wander between runs of the same data.
-TEST_CASE("SpotExtractorGPU_Determinism", "[SpotExtractorGPU]") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping SpotExtractorGPU_Determinism");
-        return;
-    }
+TEST_CASE("SpotExtractorGPU_Determinism", "[gpu][SpotFinding]") {
     ParityRunner runner;
     const auto settings = ExtractionSettings();
     for (const auto &f : {BlobFrame("blobs_typical", 600, 22), RingFrame("ring_r700_w3", 700, 1, 1),
@@ -346,5 +320,3 @@ TEST_CASE("SpotExtractorGPU_Determinism", "[SpotExtractorGPU]") {
         }
     }
 }
-
-#endif

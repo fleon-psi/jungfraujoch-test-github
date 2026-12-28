@@ -4,8 +4,6 @@
 #include <catch2/catch_all.hpp>
 #include "../common/CUDAWrapper.h"
 
-#ifdef JFJOCH_USE_CUDA
-
 #include <array>
 #include <cstring>
 #include <random>
@@ -17,6 +15,7 @@
 #include "../image_analysis/structure_refinement/ModelDensityGPU.h"
 #include "../image_analysis/structure_refinement/ModelGrid.h"
 #include "../image_analysis/structure_refinement/ModelStructureFactorsGPU.h"
+#include "GpuParity.h"
 
 // The CUDA gather is the CPU's density walk, bit for bit (ModelDensityGPU.h): PutModelDensityOnGrid() with no
 // orbits to symmetrize - one copy of the content, which is what the gather puts on the grid - against
@@ -104,19 +103,12 @@ namespace {
         std::vector<float> gpu(n);
         REQUIRE(cudaMemcpyAsync(gpu.data(), grid_d, n * sizeof(float), cudaMemcpyDeviceToHost, stream) == cudaSuccess);
         REQUIRE(cudaStreamSynchronize(stream) == cudaSuccess);
-        size_t different = 0;
-        for (size_t i = 0; i < n; i++)
-            different += std::memcmp(&cpu.data[i], &gpu[i], sizeof(float)) != 0;
-        CHECK(different == 0);
+        CHECK_PARITY("Model density", "grid points that differ in any bit", DifferingBits(cpu.data, gpu), 0);
     }
 }
 
-TEST_CASE("ModelDensityGPU_BitIdenticalToCPU", "[ModelValidation][gpu]") {
-    if (get_gpu_count() == 0)
-        SKIP("No GPU");
+TEST_CASE("ModelDensityGPU_BitIdenticalToCPU", "[gpu][ModelDensity]") {
     // Triclinic, so that every term of the orthogonalization is there; then an orthorhombic group's grid.
     check_same_grid(gemmi::UnitCell(61, 68, 77, 81, 96, 107), "P 1", 2.0);
     check_same_grid(gemmi::UnitCell(70, 80, 90, 90, 90, 90), "P 21 21 21", 2.0);
 }
-
-#endif

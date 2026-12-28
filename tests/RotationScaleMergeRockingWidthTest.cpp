@@ -11,69 +11,9 @@
 
 #include "../common/Logger.h"
 #include "../image_analysis/scale_merge/RotationScaleMerge.h"
+#include "RotationScaleMergeTestData.h"
 
 namespace {
-
-constexpr double CELL = 30.0;
-constexpr double WEDGE = 0.5;
-
-// One sweep of a P222 crystal (cubic 30 A cell, to 2 A) recorded as partials: every raw index once, on frames
-// of WEDGE deg, with a rocking width that grows with d, sigma^2 = sigma_M^2 + (rho d)^2, so the ingest fits
-// widths other than the single one. The frames carry no lattice, so the geometry is not smoothed.
-std::vector<IntegrationOutcome> RockingSweep(int n_frames, double sigma_M, double rho) {
-    std::mt19937 rng(11);
-    std::uniform_real_distribution<double> u(0.0, 1.0);
-    std::normal_distribution<double> g(0.0, 1.0);
-    std::exponential_distribution<double> wilson(1.0);
-    std::map<std::array<int, 3>, double> I_true;
-    std::vector<IntegrationOutcome> frames(n_frames);
-    for (auto &f : frames)
-        f.mosaicity_deg = static_cast<float>(sigma_M);
-    const double deg = M_PI / 180.0;
-    for (int h = -15; h <= 15; ++h)
-        for (int k = -15; k <= 15; ++k)
-            for (int l = -15; l <= 15; ++l) {
-                const double d = CELL / std::sqrt(static_cast<double>(h * h + k * k + l * l));
-                if (!(h || k || l) || d < 2.0)
-                    continue;
-                const std::array<int, 3> mmm{std::abs(h), std::abs(k), std::abs(l)};
-                if (!I_true.contains(mmm))
-                    I_true[mmm] = 20000.0 * (0.05 + wilson(rng));
-                const double zeta = 0.3 + 0.7 * u(rng);
-                const double centre = 5.0 + (n_frames - 10) * u(rng);   // exact condition, in frames
-                const double sigma_true = std::sqrt(sigma_M * sigma_M + std::pow(rho * d / deg, 2.0)) * deg;
-                const double c_true = zeta / (std::sqrt(2.0) * sigma_true);
-                const double c_single = zeta / (std::sqrt(2.0) * sigma_M * deg);
-                for (int f = 0; f < n_frames; ++f) {
-                    const double dphi = (centre - f) * WEDGE * deg;
-                    const double half = WEDGE * deg / 2.0;
-                    const double p = (std::erf((dphi + half) * c_true) - std::erf((dphi - half) * c_true)) / 2.0;
-                    const double p_single = (std::erf((dphi + half) * c_single)
-                                             - std::erf((dphi - half) * c_single)) / 2.0;
-                    if (p < 1e-3 || p_single < 1e-3)
-                        continue;
-                    const double expected = I_true[mmm] * p;
-                    const double sigma = std::sqrt(expected + 20.0);
-                    Reflection r{};
-                    r.h = static_cast<int16_t>(h); r.k = static_cast<int16_t>(k); r.l = static_cast<int16_t>(l);
-                    r.image_number = static_cast<float>(f);
-                    r.delta_phi_deg = static_cast<float>(dphi / deg);
-                    r.d = static_cast<float>(d);
-                    r.zeta = static_cast<float>(zeta);
-                    r.I = static_cast<float>(expected + sigma * g(rng));
-                    r.sigma = static_cast<float>(sigma);
-                    r.var_bkg = 20.0f;
-                    r.bkg = 20.0f;
-                    r.prescaling_corr = 1.0f;
-                    r.partiality = static_cast<float>(p_single);
-                    r.image_scale_corr = static_cast<float>(1.0 / p_single);
-                    r.predicted_x = 500.0f;
-                    r.predicted_y = 500.0f;
-                    frames[f].reflections.push_back(r);
-                }
-            }
-    return frames;
-}
 
 uint64_t Hash(const RotationScaleMerge::Result &r) {
     uint64_t hash = 1469598103934665603ULL;
@@ -101,8 +41,8 @@ TEST_CASE("RotationScaleMerge_RockingWidthSwitchIsExact", "[RotationScale][Rocki
     auto frames = RockingSweep(120, 0.1, 5e-4);
     DiffractionExperiment x;
     x.IncidentEnergy_keV(12.4f);
-    x.Goniometer(GoniometerAxis("omega", 0.0f, static_cast<float>(WEDGE), Coord(1, 0, 0), {}));
-    x.SetUnitCell(UnitCell{static_cast<float>(CELL), static_cast<float>(CELL), static_cast<float>(CELL), 90, 90, 90});
+    x.Goniometer(GoniometerAxis("omega", 0.0f, static_cast<float>(ROCKING_WEDGE), Coord(1, 0, 0), {}));
+    x.SetUnitCell(UnitCell{static_cast<float>(ROCKING_CELL), static_cast<float>(ROCKING_CELL), static_cast<float>(ROCKING_CELL), 90, 90, 90});
     x.SetSpaceGroup(gemmi::get_spacegroup_by_name("P 2 2 2"));
     Logger logger("RotationScaleMergeRockingWidthTest");
     RotationScaleMerge engine(x, frames, std::nullopt, 3, 4, logger);
@@ -142,8 +82,8 @@ TEST_CASE("RotationScaleMerge_RockingWidthSwitchIsExact", "[RotationScale][Rocki
 TEST_CASE("RotationScaleMerge_PerFrameScaleWrittenBackIsTheMergeMadeAgain", "[RotationScale][RockingWidth]") {
     DiffractionExperiment x;
     x.IncidentEnergy_keV(12.4f);
-    x.Goniometer(GoniometerAxis("omega", 0.0f, static_cast<float>(WEDGE), Coord(1, 0, 0), {}));
-    x.SetUnitCell(UnitCell{static_cast<float>(CELL), static_cast<float>(CELL), static_cast<float>(CELL), 90, 90, 90});
+    x.Goniometer(GoniometerAxis("omega", 0.0f, static_cast<float>(ROCKING_WEDGE), Coord(1, 0, 0), {}));
+    x.SetUnitCell(UnitCell{static_cast<float>(ROCKING_CELL), static_cast<float>(ROCKING_CELL), static_cast<float>(ROCKING_CELL), 90, 90, 90});
     x.SetSpaceGroup(gemmi::get_spacegroup_by_name("P 2 2 2"));
     Logger logger("RotationScaleMergeRockingWidthTest");
     // The single width's merge, then the two other widths', and the single width's as the answer.
@@ -198,8 +138,8 @@ TEST_CASE("RotationScaleMerge_RockingWidthCopyAfterLightMergeIsExact", "[Rotatio
     auto frames = RockingSweep(120, 0.1, 5e-4);
     DiffractionExperiment x;
     x.IncidentEnergy_keV(12.4f);
-    x.Goniometer(GoniometerAxis("omega", 0.0f, static_cast<float>(WEDGE), Coord(1, 0, 0), {}));
-    x.SetUnitCell(UnitCell{static_cast<float>(CELL), static_cast<float>(CELL), static_cast<float>(CELL), 90, 90, 90});
+    x.Goniometer(GoniometerAxis("omega", 0.0f, static_cast<float>(ROCKING_WEDGE), Coord(1, 0, 0), {}));
+    x.SetUnitCell(UnitCell{static_cast<float>(ROCKING_CELL), static_cast<float>(ROCKING_CELL), static_cast<float>(ROCKING_CELL), 90, 90, 90});
     x.SetSpaceGroup(gemmi::get_spacegroup_by_name("P 2 2 2"));
     Logger logger("RotationScaleMergeRockingWidthTest");
     RotationScaleMerge engine(x, frames, std::nullopt, 3, 4, logger);

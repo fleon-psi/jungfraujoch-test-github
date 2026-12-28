@@ -95,6 +95,8 @@ bool JFJochHDF5Reader::ReadRawImage(int64_t image_number, JFJochReaderRawImage &
         auto loc = GetImageLocation(image_number);
         chunk = image_source_.PrepareDirectRead(loc);
         if (!chunk) {
+            if (!image_source_.IsWritten(loc))
+                return false;
             ret.image = image_source_.ReadImageAt(ret.image_buffer, loc);
             return true;
         }
@@ -135,8 +137,12 @@ bool JFJochHDF5Reader::LoadImage_i(std::shared_ptr<JFJochReaderDataset> &dataset
     // Pixels from the shared image source, per-image metadata from the active snapshot.
     if (has_pixels && IsGap(image_number))
         return false;
-    if (has_pixels)
-        message.image = image_source_.ReadImageAt(buffer, GetImageLocation(image_number));
+    if (has_pixels) {
+        const auto loc = GetImageLocation(image_number);
+        if (!image_source_.IsWritten(loc))
+            return false;
+        message.image = image_source_.ReadImageAt(buffer, loc);
+    }
     message.number = image_number;
     active_metadata_->FillPerImage(message, metadata_number, dataset);
     return true;

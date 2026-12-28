@@ -4,8 +4,6 @@
 #include <catch2/catch_all.hpp>
 #include "../common/CUDAWrapper.h"
 
-#ifdef JFJOCH_USE_CUDA
-
 #include <random>
 #include <vector>
 
@@ -14,6 +12,7 @@
 #include "../image_analysis/image_preprocessing/ImagePreprocessorCPU.h"
 #include "../image_analysis/image_preprocessing/ImagePreprocessorGPU.h"
 #include "../image_analysis/image_preprocessing/ImagePreprocessorBufferGPU.h"
+#include "GpuParity.h"
 
 // The device-decode path does NOT decompress into a buffer and then preprocess it: one kernel
 // un-transposes the bitshuffle blocks and applies the mask, the error marker, the saturation cap and
@@ -111,14 +110,12 @@ void CheckFusedMatchesCPU(CompressedImageMode mode, T err_value, uint32_t seed) 
     }
     INFO("first differing pixel " << first << " cpu " << cpu_buf[first] << " gpu " << gpu_buf[first]
          << " of " << ndiff << " differing");
-    CHECK(ndiff == 0);
+    CHECK_PARITY("Image preprocessing", "pixels that differ", ndiff, 0);
 }
 
 } // namespace
 
-TEST_CASE("ImagePreprocessorGPU_FusedDecodeMatchesCPU", "[ImagePreprocessorGPU]") {
-    if (get_gpu_count() == 0)
-        SKIP("No CUDA GPU present");
+TEST_CASE("ImagePreprocessorGPU_FusedDecodeMatchesCPU", "[gpu][ImagePreprocessor]") {
 
     CheckFusedMatchesCPU<uint32_t>(CompressedImageMode::Uint32, UINT32_MAX, 1);
     CheckFusedMatchesCPU<uint16_t>(CompressedImageMode::Uint16, UINT16_MAX, 2);
@@ -128,9 +125,7 @@ TEST_CASE("ImagePreprocessorGPU_FusedDecodeMatchesCPU", "[ImagePreprocessorGPU]"
 
 // The host-upload path must keep producing exactly what it did - it is still what every non-LZ4
 // image takes - so the two entry points are held against each other on the same frame.
-TEST_CASE("ImagePreprocessorGPU_FusedMatchesHostUpload", "[ImagePreprocessorGPU]") {
-    if (get_gpu_count() == 0)
-        SKIP("No CUDA GPU present");
+TEST_CASE("ImagePreprocessorGPU_FusedMatchesHostUpload", "[gpu][ImagePreprocessor]") {
 
     DiffractionExperiment x = MakeExperiment(32000);
     const size_t npixels = x.GetPixelsNum();
@@ -162,10 +157,8 @@ TEST_CASE("ImagePreprocessorGPU_FusedMatchesHostUpload", "[ImagePreprocessorGPU]
     CHECK(SameStats(fused_stats, upload_stats));
     size_t ndiff = 0;
     for (size_t i = 0; i < npixels; i++) if (fused_buf[i] != upload_buf[i]) ndiff++;
-    CHECK(ndiff == 0);
+    CHECK_PARITY("Image preprocessing", "pixels that differ", ndiff, 0);
 
     // Decoding on the device replaced a host decompression, so the cost is still reported as one.
     CHECK(pre.GetLastDecompressionTime_s() > 0.0f);
 }
-
-#endif

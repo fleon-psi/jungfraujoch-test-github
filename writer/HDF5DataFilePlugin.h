@@ -12,6 +12,7 @@ protected:
 public:
     virtual void OpenFile(HDF5File &data_file, const DataMessage& msg, size_t images_per_file) = 0;
     virtual void Write(const DataMessage& msg, uint64_t image_number) = 0;
-    virtual void WriteFinal(HDF5File &data_file) = 0;
+    // images: how many images the file holds, the lost ones included; every per-image array gets that length
+    virtual void WriteFinal(HDF5File &data_file, size_t images) = 0;
     virtual ~HDF5DataFilePlugin() = default;
 };

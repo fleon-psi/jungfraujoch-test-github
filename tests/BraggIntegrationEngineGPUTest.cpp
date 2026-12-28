@@ -7,8 +7,6 @@
 #include <algorithm>
 #include "../common/CUDAWrapper.h"
 
-#ifdef JFJOCH_USE_CUDA
-
 #include <chrono>
 #include <cmath>
 #include <vector>
@@ -21,8 +19,41 @@
 #include "../image_analysis/bragg_integration/BraggIntegrationEngineCPU.h"
 #include "../image_analysis/bragg_integration/BraggIntegrationEngineGPU.h"
 #include "../image_analysis/image_preprocessing/ImagePreprocessorBufferGPU.h"
+#include "GpuParity.h"
 
 namespace {
+
+// The card sums a reflection's pixels in float, the host in double. A sum of the hundred or so pixels of a spot and its
+// ring is then off by a few 1e-7 of itself, the background's mean by one rounding, while its variance, a small difference
+// of two such sums, keeps a hundred times that.
+constexpr double BACKGROUND = 1e-6, BACKGROUND_VARIANCE = 1e-4;
+// A few 1e-7 of an intensity at I/sigma of up to a thousand here is a few 1e-4 of its sigma.
+constexpr double INTENSITY = 1e-3;
+// sigma^2 = variance of the background, which is most of it for a weak spot, + the counts.
+constexpr double SIGMA = 1e-5;
+
+// The integrated reflections of the two engines: which came out and how they are flagged must be the same, and every
+// number the merge reads as close as the engines' arithmetic is.
+void CompareIntegrated(const std::vector<Reflection> &cpu, const std::vector<Reflection> &gpu) {
+    REQUIRE(gpu.size() == cpu.size());
+    double flags = 0, bkg = 0, intensity = 0, sigma = 0, var_bkg = 0, position = 0;
+    for (size_t i = 0; i < cpu.size(); ++i) {
+        const Reflection &c = cpu[i], &g = gpu[i];
+        flags += g.h != c.h || g.image_number != c.image_number || g.overloaded != c.overloaded || g.clipped != c.clipped
+                 || g.observed != c.observed;
+        bkg = Larger(bkg, std::fabs(g.bkg - c.bkg) / c.bkg);
+        intensity = Larger(intensity, std::fabs(g.I - c.I) / c.sigma);
+        sigma = Larger(sigma, std::fabs(g.sigma - c.sigma) / c.sigma);
+        var_bkg = Larger(var_bkg, std::fabs(g.var_bkg - c.var_bkg) / c.var_bkg);
+        position = Larger(position, std::hypot(g.observed_x - c.observed_x, g.observed_y - c.observed_y));
+    }
+    CHECK_PARITY("Bragg integration", "reflections with another index or flag", flags, 0);
+    CHECK_PARITY("Bragg integration", "I, over its sigma", intensity, INTENSITY);
+    CHECK_PARITY("Bragg integration", "sigma, relative", sigma, SIGMA);
+    CHECK_PARITY("Bragg integration", "background, relative", bkg, BACKGROUND);
+    CHECK_PARITY("Bragg integration", "background variance, relative", var_bkg, BACKGROUND_VARIANCE);
+    CHECK_PARITY("Bragg integration", "observed position, pixels", position, 0);
+}
 
 // A grid of clean Gaussian spots on a flat background, each seeding one predicted reflection.
 struct Scene {
@@ -190,10 +221,6 @@ double CompareCpuVsGpu(IntegratorMode mode, std::optional<float> bandwidth_fwhm,
     BraggIntegrationEngineGPU gpu(experiment, stream, PixelMask(experiment));
     const auto out_gpu = gpu.Run(gpu_image, scene.predicted, scene.predicted.size(), 5);
 
-    // The ok/observed decisions are deterministic geometry, so both engines return the same set in
-    // the same (predicted-index) order. Intensities differ only by float rounding and the unordered
-    // atomic summation of the learned profile, so compare up to a small tolerance.
-    REQUIRE(out_gpu.size() == out_cpu.size());
     REQUIRE(out_cpu.size() > 40);
     CHECK(gpu.Counts().bkg_starved == cpu.Counts().bkg_starved);
     CHECK(gpu.Counts().bkg_starved_by_neighbour == cpu.Counts().bkg_starved_by_neighbour);
@@ -214,25 +241,13 @@ double CompareCpuVsGpu(IntegratorMode mode, std::optional<float> bandwidth_fwhm,
                                             [](const Reflection &r) { return !r.clipped; });
         CHECK(static_cast<size_t>(measured) < out_clean.size());
     }
-    for (size_t i = 0; i < out_cpu.size(); ++i) {
-        INFO("mode " << static_cast<int>(mode) << " reflection " << i << " hkl " << out_cpu[i].h);
-        CHECK(out_gpu[i].h == out_cpu[i].h);
-        CHECK(out_gpu[i].image_number == out_cpu[i].image_number);
-        CHECK(out_gpu[i].overloaded == out_cpu[i].overloaded);
-        CHECK(out_gpu[i].bkg == Catch::Approx(out_cpu[i].bkg).epsilon(0.02).margin(0.5));
-        CHECK(out_gpu[i].I == Catch::Approx(out_cpu[i].I).epsilon(0.03).margin(2.0));
-        CHECK(out_gpu[i].sigma == Catch::Approx(out_cpu[i].sigma).epsilon(0.03).margin(0.5));
-    }
+    CompareIntegrated(out_cpu, out_gpu);
     return static_cast<double>(out_cpu.size()) / static_cast<double>(scene.predicted.size());
 }
 
 } // namespace
 
-TEST_CASE("BraggIntegrationEngineGPU_MatchesCPU") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping BraggIntegrationEngineGPU_MatchesCPU");
-        return;
-    }
+TEST_CASE("BraggIntegrationEngineGPU_MatchesCPU", "[gpu][BraggIntegration]") {
 
     SECTION("BoxSum")                    { CompareCpuVsGpu(IntegratorMode::BoxSum, std::nullopt); }
     SECTION("ProfileGaussian mono")      { CompareCpuVsGpu(IntegratorMode::ProfileGaussian, std::nullopt); }
@@ -379,11 +394,7 @@ TEST_CASE("BraggIntegrationEngineGPU_MatchesCPU") {
 // neighbour's signal and dropped from the background ring, a stale owner steals a pixel outright.
 // The still's overload decision on the device: a clipped spot is kept as a lower bound, an overload by
 // an unreadable pixel is not - as on the CPU (BraggIntegrationEngineCPU_StillKeepsOnlySaturatedOverloads).
-TEST_CASE("BraggIntegrationEngineGPU_StillOverloadsMatchCPU", "[Integration]") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping BraggIntegrationEngineGPU_StillOverloadsMatchCPU");
-        return;
-    }
+TEST_CASE("BraggIntegrationEngineGPU_StillOverloadsMatchCPU", "[gpu][BraggIntegration]") {
     DiffractionExperiment experiment(DetJF(2));
     experiment.DetectorDistance_mm(100.0f).IncidentEnergy_keV(WVL_1A_IN_KEV).BeamX_pxl(400.0f).BeamY_pxl(400.0f);
     experiment.ImportBraggIntegrationSettings(BraggIntegrationSettings());
@@ -426,17 +437,13 @@ TEST_CASE("BraggIntegrationEngineGPU_StillOverloadsMatchCPU", "[Integration]") {
     CHECK_FALSE(out_gpu[0].overloaded);
     CHECK(out_gpu[1].overloaded);
     CHECK(gpu.Counts().overloads_kept == 1);
-    CHECK(out_gpu[0].I == Catch::Approx(out_cpu[0].I).epsilon(0.001));
+    CompareIntegrated(out_cpu, out_gpu);
 }
 
 // A box sum drops a reflection whose disk lost a pixel - unless it is overloaded, when it is kept for
 // its flag. Such a reflection whose ring is also unreadable is dropped for want of a background, and
 // both engines have to count it as starved: that count decides whether a widened radius is kept.
-TEST_CASE("BraggIntegrationEngineGPU_StarvedOverloadCountedAsCPU", "[Integration]") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping BraggIntegrationEngineGPU_StarvedOverloadCountedAsCPU");
-        return;
-    }
+TEST_CASE("BraggIntegrationEngineGPU_StarvedOverloadCountedAsCPU", "[gpu][BraggIntegration]") {
     DiffractionExperiment experiment(DetJF(2));
     experiment.DetectorDistance_mm(100.0f).IncidentEnergy_keV(WVL_1A_IN_KEV).BeamX_pxl(400.0f).BeamY_pxl(400.0f);
     BraggIntegrationSettings settings;
@@ -472,11 +479,7 @@ TEST_CASE("BraggIntegrationEngineGPU_StarvedOverloadCountedAsCPU", "[Integration
     CHECK(gpu.Counts().bkg_starved_by_neighbour == cpu.Counts().bkg_starved_by_neighbour);
 }
 
-TEST_CASE("BraggIntegrationEngineGPU_ReusedEngineMatchesFresh") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping BraggIntegrationEngineGPU_ReusedEngineMatchesFresh");
-        return;
-    }
+TEST_CASE("BraggIntegrationEngineGPU_ReusedEngineMatchesFresh", "[gpu][BraggIntegration]") {
 
     for (OverlapMode ovl : {OverlapMode::Off, OverlapMode::Exclude}) {
         const DiffractionExperiment experiment =
@@ -525,11 +528,7 @@ TEST_CASE("BraggIntegrationEngineGPU_ReusedEngineMatchesFresh") {
 
 // The radial correction with its curve handed over from a per-ring profile (RadialBackgroundFromRings), as
 // on stills: the GPU reads the same curve and corrects the same empty aperture as the CPU.
-TEST_CASE("BraggIntegrationEngineGPU_RadialCurveFromRingsMatchesCPU", "[Integration]") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping");
-        return;
-    }
+TEST_CASE("BraggIntegrationEngineGPU_RadialCurveFromRingsMatchesCPU", "[gpu][BraggIntegration]") {
     DiffractionExperiment experiment(DetJF(2));
     experiment.DetectorDistance_mm(100.0f).IncidentEnergy_keV(WVL_1A_IN_KEV).BeamX_pxl(400.0f).BeamY_pxl(400.0f);
     const float bx = 400.0f, by = 400.0f;
@@ -574,23 +573,14 @@ TEST_CASE("BraggIntegrationEngineGPU_RadialCurveFromRingsMatchesCPU", "[Integrat
         const auto out_cpu = cpu.Run(cpu_image, predicted, predicted.size(), 0);
         const auto out_gpu = gpu.Run(gpu_image, predicted, predicted.size(), 0);
         REQUIRE(out_cpu.size() == predicted.size());
-        REQUIRE(out_gpu.size() == out_cpu.size());
-        for (size_t i = 0; i < out_cpu.size(); ++i) {
-            INFO("mode " << static_cast<int>(mode) << " reflection " << i);
-            CHECK(out_gpu[i].bkg == Catch::Approx(out_cpu[i].bkg).epsilon(0.001).margin(0.05));
-            CHECK(out_gpu[i].I == Catch::Approx(out_cpu[i].I).epsilon(0.01).margin(2.0));
-            CHECK(out_gpu[i].var_bkg == Catch::Approx(out_cpu[i].var_bkg).epsilon(0.001));
-        }
+        CAPTURE(static_cast<int>(mode));
+        CompareIntegrated(out_cpu, out_gpu);
     }
 }
 
 // Hidden ([.]) benchmark: the raison d'etre of the GPU port is < 2 ms/frame (vs ~142 ms on the CPU
 // for ProfileIntegrate2D). Run explicitly with:  ./jfjoch_test "[bragg_bench]"
-TEST_CASE("BraggIntegrationEngineGPU_Benchmark", "[.][bragg_bench]") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping benchmark");
-        return;
-    }
+TEST_CASE("BraggIntegrationEngineGPU_Benchmark", "[.][bragg_bench][gpu][BraggIntegration]") {
     // The overlap treatment is priced here too: it adds an owner map over the whole frame plus one
     // atomic per claimed pixel, so what it costs is a property of the frame more than of the crowding.
     for (OverlapMode ovl : {OverlapMode::Off, OverlapMode::Reject, OverlapMode::Exclude}) {
@@ -638,5 +628,3 @@ TEST_CASE("BraggIntegrationEngineGPU_Benchmark", "[.][bragg_bench]") {
     }
     }
 }
-
-#endif

@@ -2,228 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include <catch2/catch_all.hpp>
-#include <Eigen/Dense>
 
-#include <algorithm>
-#include <atomic>
-#include <chrono>
-#include <cmath>
-#include <cstring>
-#include <map>
-#include <random>
-#include <set>
-#include <vector>
-
-#include <gemmi/it92.hpp>
-#include <gemmi/mmread_gz.hpp>
-#include <gemmi/neighbor.hpp>
-#include <gemmi/modify.hpp>
-#include <gemmi/sfcalc.hpp>
-#include <gemmi/symmetry.hpp>
-#include <spdlog/fmt/fmt.h>
-
-#include "../common/CUDAWrapper.h"
-#include "../common/HostMemory.h"
-#include "../common/Logger.h"
-#include "../common/UnitCell.h"
-#include "../image_analysis/scale_merge/RfreeFlags.h"
-#include "../image_analysis/structure_refinement/ClashRelief.h"
-#include "../image_analysis/structure_refinement/ModelGrid.h"
-#include "../image_analysis/structure_refinement/MonomerLibrary.h"
-#include "../image_analysis/structure_refinement/PortableRandom.h"
-#include "../image_analysis/structure_refinement/Refinement.h"
-#include "../image_analysis/structure_refinement/RefinementADP.h"
-#include "../image_analysis/structure_refinement/RefinementMath.h"
-#include "../image_analysis/structure_refinement/RefinementMinimiser.h"
-#include "../image_analysis/structure_refinement/RefinementNcs.h"
-#include "../image_analysis/structure_refinement/RefinementRestraints.h"
-#include "../image_analysis/structure_refinement/RefinementXray.h"
-#ifdef JFJOCH_USE_CUDA
-#include "../image_analysis/structure_refinement/RefinementGPU.h"
-#include "../image_analysis/structure_refinement/RefinementNewtonGPU.h"
-#endif
-
-namespace {
-
-// Copies of residue `code` at the embedded dictionary's ideal coordinates (hydrogens left out), each turned and
-// moved to a place of its own in the cell.
-gemmi::Structure residue_crystal(const std::vector<std::string> &codes, const gemmi::UnitCell &cell, const char *group,
-                                 unsigned seed) {
-    std::mt19937 rng(seed);
-    std::uniform_real_distribution<double> frac(0.0, 1.0), angle(-3.1, 3.1);
-    gemmi::Structure st;
-    st.cell = cell;
-    st.spacegroup_hm = group;
-    st.setup_cell_images();
-    gemmi::Model model(1);
-    gemmi::Chain chain("A");
-    int seq = 1;
-    for (const std::string &code : codes) {
-        const gemmi::ChemComp &cc = EmbeddedMonomerLibrary().monomers.at(code);
-        gemmi::Residue res;
-        res.name = code;
-        res.seqid = gemmi::SeqId(seq++, ' ');
-        res.het_flag = 'H';
-        res.entity_type = gemmi::EntityType::NonPolymer;
-        const gemmi::Position centre = cell.orthogonalize(gemmi::Fractional(frac(rng), frac(rng), frac(rng)));
-        const double ax = angle(rng), ay = angle(rng), az = angle(rng);
-        const gemmi::Mat33 rot = gemmi::Mat33(1, 0, 0, 0, std::cos(ax), -std::sin(ax), 0, std::sin(ax), std::cos(ax))
-                                     .multiply(gemmi::Mat33(std::cos(ay), 0, std::sin(ay), 0, 1, 0, -std::sin(ay), 0, std::cos(ay)))
-                                     .multiply(gemmi::Mat33(std::cos(az), -std::sin(az), 0, std::sin(az), std::cos(az), 0, 0, 0, 1));
-        for (const gemmi::ChemComp::Atom &ca : cc.atoms) {
-            if (ca.is_hydrogen())
-                continue;
-            gemmi::Atom a;
-            a.name = ca.id;
-            a.element = ca.el;
-            a.pos = gemmi::Position(rot.multiply(ca.xyz)) + centre;
-            a.b_iso = 20.0f;
-            a.occ = 1.0f;
-            res.atoms.push_back(a);
-        }
-        chain.residues.push_back(res);
-    }
-    model.chains.push_back(chain);
-    st.models.push_back(model);
-    return st;
-}
-
-// Atoms of a few elements scattered over the cell.
-gemmi::Structure random_crystal(const gemmi::UnitCell &cell, const char *group, int n, unsigned seed) {
-    std::mt19937 rng(seed);
-    const gemmi::El elements[] = {gemmi::El::C, gemmi::El::N, gemmi::El::O, gemmi::El::S};
-    gemmi::Structure st;
-    st.cell = cell;
-    st.spacegroup_hm = group;
-    st.setup_cell_images();
-    gemmi::Model model(1);
-    gemmi::Chain chain("A");
-    gemmi::Residue res;
-    res.name = "UNK";
-    res.seqid = gemmi::SeqId(1, ' ');
-    for (int i = 0; i < n; i++) {
-        gemmi::Atom a;
-        a.name = "X";
-        a.element = elements[i % 4];
-        // drawn one by one: the order of a call's arguments is not fixed across compilers
-        const double x = PortableUniform(rng), y = PortableUniform(rng), z = PortableUniform(rng);
-        a.pos = cell.orthogonalize(gemmi::Fractional(x, y, z));
-        a.b_iso = static_cast<float>(PortableUniform(rng, 10.0, 40.0));
-        a.occ = 1.0f;
-        res.atoms.push_back(a);
-    }
-    chain.residues.push_back(res);
-    model.chains.push_back(chain);
-    st.models.push_back(model);
-    return st;
-}
-
-// Every reflection of the group's ASU to d_min, amplitude 1, one in twenty free.
-std::vector<MergedReflection> asu_reflections(const gemmi::UnitCell &cell, const gemmi::SpaceGroup &sg, double d_min) {
-    std::vector<MergedReflection> out;
-    const gemmi::ReciprocalAsu asu(&sg);
-    const gemmi::GroupOps gops = sg.operations();
-    const gemmi::Miller lim = cell.get_hkl_limits(d_min);
-    int i = 0;
-    for (int h = -lim[0]; h <= lim[0]; h++)
-        for (int k = -lim[1]; k <= lim[1]; k++)
-            for (int l = -lim[2]; l <= lim[2]; l++) {
-                const gemmi::Miller m{{h, k, l}};
-                if ((h == 0 && k == 0 && l == 0) || !asu.is_in(m) || gops.is_systematically_absent(m))
-                    continue;
-                const double d = cell.calculate_d(m);
-                if (d < d_min)
-                    continue;
-                MergedReflection r;
-                r.h = h;
-                r.k = k;
-                r.l = l;
-                r.d = static_cast<float>(d);
-                r.F = 1.0f;
-                r.sigmaF = 0.05f;
-                r.rfree_flag = (i++ % 20) == 0;
-                out.push_back(r);
-            }
-    return out;
-}
-
-// The observations set to |F| of `truth`, and a row model with no scale, no solvent and the likelihood's
-// parameters estimated against `model`.
-void set_observations(RefinementEngine &engine, RefinementReflections &refl, const gemmi::Model &truth,
-                      const gemmi::Model &model) {
-    std::vector<std::complex<float>> f;
-    engine.Fcalc(truth, f);
-    for (size_t m = 0; m < refl.Size(); m++)
-        refl.fo[m] = std::abs(f[m]);
-    engine.Fcalc(model, f);
-    XrayRowModel rows;
-    rows.k_total.assign(refl.Size(), 1.0f);
-    rows.fmask.assign(refl.Size(), {0, 0});
-    EstimateLikelihoodParameters(refl, f, rows);
-    engine.SetRowModel(rows);
-}
-
-gemmi::Model shaken(const gemmi::Model &model, double sigma, double b_sigma, unsigned seed) {
-    std::mt19937 rng(seed);
-    gemmi::Model out = model;
-    for (gemmi::Chain &ch : out.chains)
-        for (gemmi::Residue &r : ch.residues)
-            for (gemmi::Atom &a : r.atoms) {
-                const double dx = PortableNormal(rng, 0, sigma), dy = PortableNormal(rng, 0, sigma),
-                             dz = PortableNormal(rng, 0, sigma);
-                a.pos += gemmi::Position(dx, dy, dz);
-                a.b_iso = static_cast<float>(std::max(5.0, a.b_iso + PortableNormal(rng, 0, b_sigma)));
-            }
-    return out;
-}
-
-std::vector<gemmi::Atom *> atoms_of(gemmi::Model &model) {
-    std::vector<gemmi::Atom *> out;
-    for (gemmi::Chain &ch : model.chains)
-        for (gemmi::Residue &r : ch.residues)
-            for (gemmi::Atom &a : r.atoms)
-                out.push_back(&a);
-    return out;
-}
-
-// The engine's gradient of a few atoms against central differences of its own target.
-void check_xray_gradient(RefinementEngine &engine, gemmi::Model model, double tolerance) {
-    std::vector<std::array<double, 4>> grad;
-    engine.Evaluate(model, &grad);
-    std::vector<gemmi::Atom *> atoms = atoms_of(model);
-    // The target carries noise of about 1e-8 of its value, which a smaller step turns into scatter of the
-    // differences; this step keeps it well inside the tolerance.
-    const double hx = 4e-3, hb = 4e-2;
-    double max_g = 0;
-    for (const auto &g : grad)
-        for (int c = 0; c < 4; c++)
-            max_g = std::max(max_g, std::fabs(g[c]));
-    for (size_t i = 0; i < atoms.size(); i += atoms.size() / 7) {
-        for (int c = 0; c < 4; c++) {
-            const gemmi::Position p0 = atoms[i]->pos;
-            const float b0 = atoms[i]->b_iso;
-            const double h = c < 3 ? hx : hb;
-            auto set = [&](double s) {
-                atoms[i]->pos = p0;
-                atoms[i]->b_iso = b0;
-                if (c < 3)
-                    atoms[i]->pos.at(c) += s;
-                else
-                    atoms[i]->b_iso = static_cast<float>(b0 + s);
-            };
-            set(h);
-            const double fp = engine.Evaluate(model, nullptr);
-            set(-h);
-            const double fm = engine.Evaluate(model, nullptr);
-            set(0);
-            const double fd = (fp - fm) / (2 * h);
-            CAPTURE(i, c, fd, grad[i][c], max_g);
-            CHECK(std::fabs(fd - grad[i][c]) < tolerance * std::max(std::fabs(fd), 0.05 * max_g));
-        }
-    }
-}
-
-}  // namespace
+#include "RefinementTestData.h"
 
 // The draws are pinned to values computed apart from the C++ standard library (Python's random module on a
 // MT19937 seeded as std::mt19937 seeds it), so every library (libstdc++, libc++, MSVC) draws the same numbers.
@@ -918,26 +698,6 @@ TEST_CASE("RefinementRestraints_gradient", "[Refinement]") {
             }
     }
 
-#ifdef JFJOCH_USE_CUDA
-    if (get_gpu_count() > 0) {
-        // the GPU's float evaluation of the same set
-        // (the engine is made for a cell wide enough for its gather; the restraints do not read the cell)
-        const gemmi::UnitCell wide_cell(40, 40, 40, 90, 90, 90);
-        std::vector<MergedReflection> merged = asu_reflections(wide_cell, *st.find_spacegroup(), 3.0);
-        RefinementReflections refl = PrepareRefinementReflections(merged, wide_cell, *st.find_spacegroup(), 3.0);
-        auto gpu = MakeRefinementEngineGPU(0, wide_cell, *st.find_spacegroup(), 3.0, refl, st.models[0], 100.0, SIZE_MAX);
-        REQUIRE(gpu);
-        gpu->SetRestraints(0, set);
-        std::vector<std::array<double, 4>> ggpu;
-        const double egpu = gpu->EvaluateRestraints(0, xyzb, &ggpu);
-        std::vector<std::array<double, 4>> gcpu(xyzb.size(), {0, 0, 0, 0});
-        const double ecpu = EvaluateRestraints(set, xyzb, &gcpu);
-        CHECK(egpu == Catch::Approx(ecpu).epsilon(1e-4));
-        for (size_t i = 0; i < xyzb.size(); i++)
-            for (int c = 0; c < 4; c++)
-                CHECK(ggpu[i][c] == Catch::Approx(gcpu[i][c]).epsilon(2e-3).margin(2e-2));
-    }
-#endif
 }
 
 // Contacts with other copies of the molecule: in P1 two waters 2.4 A apart across the a face (17.6 A apart within
@@ -1061,232 +821,6 @@ TEST_CASE("RefinementXray_gradient_CPU", "[Refinement]") {
     }
 }
 
-#ifdef JFJOCH_USE_CUDA
-TEST_CASE("RefinementNewton_product_GPU_vs_CPU", "[Refinement]") {
-    if (get_gpu_count() == 0)
-        return;
-    const gemmi::UnitCell cell(14, 15, 16, 90, 90, 90);
-    gemmi::Structure st = residue_crystal({"TYR", "DG"}, cell, "P 21 21 21", 5);
-    st.models[0] = shaken(st.models[0], 0.15, 3.0, 2);
-    const RefinementTopology topo = BuildRefinementTopology(st);
-    RestraintSet set = topo.geometry;
-    set.Append(topo.adp);
-    set.Append(BuildRepulsions(topo, st.models[0], cell, *st.find_spacegroup(), 0.0));
-    const std::vector<gemmi::Atom *> atoms = atoms_of(st.models[0]);
-    set.Finalize(atoms.size());
-    std::vector<std::array<double, 4>> xyzb;
-    for (gemmi::Atom *a : atoms)
-        xyzb.push_back({a->pos.x, a->pos.y, a->pos.z, a->b_iso});
-    // every atom but each fifth a parameter: the rest drop out
-    std::vector<int> params, param_of(atoms.size(), -1);
-    for (int a = 0; a < static_cast<int>(atoms.size()); a++)
-        if (a % 5 != 4) {
-            param_of[a] = static_cast<int>(params.size());
-            params.push_back(a);
-        }
-    const RestraintJacobian jac = RestraintGaussNewton(set, xyzb);
-    REQUIRE(jac.start.size() > 100);
-    std::mt19937 gen(3);
-    std::uniform_real_distribution<double> uniform(-1, 1);
-    // a random v, and a smooth one - the same shift of every atom and a thousandth of it at random, J v then the small
-    // difference of large terms
-    for (const auto [xyz, smooth] : {std::pair{true, false}, {true, true}, {false, false}, {false, true}}) {
-        CAPTURE(xyz, smooth);
-        const int per = xyz ? 3 : 1, c0 = xyz ? 0 : 3;
-        const size_t n = per * params.size();
-        std::vector<double> v(n);
-        for (size_t i = 0; i < n; i++)
-            v[i] = smooth ? 0.3 + 0.2 * (i % per) + 1e-3 * uniform(gen) : uniform(gen);
-        // J^T J v and the diagonal on the CPU, each entry in turn
-        std::vector<double> hv(n, 0.0), diagonal(n, 0.0);
-        for (size_t r = 0; r + 1 < jac.start.size(); r++) {
-            double t = 0;
-            for (int e = jac.start[r]; e < jac.start[r + 1]; e++)
-                if (const int k = param_of[jac.atom[e]]; k >= 0)
-                    for (int c = 0; c < per; c++)
-                        t += jac.j[e][c0 + c] * v[per * k + c];
-            for (int e = jac.start[r]; e < jac.start[r + 1]; e++)
-                if (const int k = param_of[jac.atom[e]]; k >= 0)
-                    for (int c = 0; c < per; c++)
-                        hv[per * k + c] += t * jac.j[e][c0 + c];
-        }
-        for (size_t e = 0; e < jac.atom.size(); e++)
-            if (const int k = param_of[jac.atom[e]]; k >= 0) {
-                const std::array<double, 4> &j = jac.j[e];
-                for (int c = 0; c < per; c++)
-                    diagonal[per * k + c] += j[c0 + c] * j[c0 + c];
-            }
-        RestraintNormalMatrixGPU gpu(0, params, atoms.size(), xyz);
-        gpu.At(set, xyzb);
-        std::vector<double> hv_gpu;
-        gpu.Multiply(v, hv_gpu);
-        const std::vector<double> diagonal_gpu = gpu.Diagonal();
-        REQUIRE(hv_gpu.size() == n);
-        REQUIRE(diagonal_gpu.size() == n);
-        // In float, from float positions: within a few float epsilons of the double product in norm (in refinement
-        // its error is 2e-7 on average, 7e-6 at most), each element of the diagonal relative to itself.
-        double num = 0, den = 0, worst_diagonal = 0;
-        for (size_t i = 0; i < n; i++) {
-            num += (hv_gpu[i] - hv[i]) * (hv_gpu[i] - hv[i]);
-            den += hv[i] * hv[i];
-            if (diagonal[i] > 0)
-                worst_diagonal = std::max(worst_diagonal, std::fabs(diagonal_gpu[i] - diagonal[i]) / diagonal[i]);
-        }
-        CAPTURE(std::sqrt(num / den), worst_diagonal);
-        CHECK(std::sqrt(num / den) < 1e-5);
-        CHECK(worst_diagonal < 1e-5);
-    }
-}
-
-// The conjugate gradients on the card against ConjugateGradients on the CPU, for H = J^T J + diag(h) preconditioned by
-// blocks of H: two atoms' x y z per block for the positions, each B alone.
-TEST_CASE("RefinementNewton_solve_GPU_vs_CPU", "[Refinement]") {
-    if (get_gpu_count() == 0)
-        return;
-    const gemmi::UnitCell cell(14, 15, 16, 90, 90, 90);
-    gemmi::Structure st = residue_crystal({"TYR", "DG"}, cell, "P 21 21 21", 5);
-    st.models[0] = shaken(st.models[0], 0.15, 3.0, 2);
-    const RefinementTopology topo = BuildRefinementTopology(st);
-    RestraintSet set = topo.geometry;
-    set.Append(topo.adp);
-    set.Append(BuildRepulsions(topo, st.models[0], cell, *st.find_spacegroup(), 0.0));
-    const std::vector<gemmi::Atom *> atoms = atoms_of(st.models[0]);
-    set.Finalize(atoms.size());
-    std::vector<std::array<double, 4>> xyzb;
-    for (gemmi::Atom *a : atoms)
-        xyzb.push_back({a->pos.x, a->pos.y, a->pos.z, a->b_iso});
-    std::vector<int> params, param_of(atoms.size(), -1);
-    for (int a = 0; a < static_cast<int>(atoms.size()); a++)
-        if (a % 5 != 4) {
-            param_of[a] = static_cast<int>(params.size());
-            params.push_back(a);
-        }
-    const RestraintJacobian jac = RestraintGaussNewton(set, xyzb);
-    std::mt19937 gen(5);
-    std::uniform_real_distribution<double> uniform(-1, 1);
-    for (const bool xyz : {true, false}) {
-        CAPTURE(xyz);
-        const int per = xyz ? 3 : 1, c0 = xyz ? 0 : 3;
-        const size_t n = per * params.size();
-        // H in full, the X-ray diagonal small beside the stiffest restraints
-        Eigen::MatrixXd hm = Eigen::MatrixXd::Zero(n, n);
-        for (size_t r = 0; r + 1 < jac.start.size(); r++)
-            for (int e1 = jac.start[r]; e1 < jac.start[r + 1]; e1++)
-                for (int e2 = jac.start[r]; e2 < jac.start[r + 1]; e2++) {
-                    const int k1 = param_of[jac.atom[e1]], k2 = param_of[jac.atom[e2]];
-                    if (k1 >= 0 && k2 >= 0)
-                        for (int a = 0; a < per; a++)
-                            for (int c = 0; c < per; c++)
-                                hm(per * k1 + a, per * k2 + c) += jac.j[e1][c0 + a] * jac.j[e2][c0 + c];
-                }
-        std::vector<double> h(n), b(n);
-        for (size_t i = 0; i < n; i++) {
-            h[i] = xyz ? 10 + 5 * uniform(gen) : 0.01 + 0.005 * uniform(gen);
-            hm(i, i) += h[i];
-            b[i] = uniform(gen);
-        }
-        const int block = xyz ? 6 : 1;
-        std::vector<int> start{0}, element;
-        std::vector<double> inverse;
-        std::vector<Eigen::LLT<Eigen::MatrixXd>> llt;
-        for (size_t first = 0; first < n; first += block) {
-            const int m = static_cast<int>(std::min<size_t>(block, n - first));
-            llt.emplace_back(hm.block(first, first, m, m));
-            const Eigen::MatrixXd w = llt.back().solve(Eigen::MatrixXd::Identity(m, m));
-            for (int i = 0; i < m; i++) {
-                element.push_back(static_cast<int>(first) + i);
-                for (int k = 0; k <= i; k++)
-                    inverse.push_back(w(i, k));
-            }
-            start.push_back(static_cast<int>(element.size()));
-        }
-        auto product = [&](const std::vector<double> &v, std::vector<double> &hv) {
-            const Eigen::VectorXd out = hm * Eigen::Map<const Eigen::VectorXd>(v.data(), n);
-            hv.assign(out.data(), out.data() + n);
-        };
-        auto precondition = [&](const std::vector<double> &r, std::vector<double> &z) {
-            z.resize(n);
-            for (size_t g = 0; g < llt.size(); g++) {
-                const int m = start[g + 1] - start[g];
-                const Eigen::VectorXd zg = llt[g].solve(Eigen::Map<const Eigen::VectorXd>(r.data() + start[g], m));
-                std::copy(zg.data(), zg.data() + m, z.begin() + start[g]);
-            }
-        };
-        std::vector<double> x;
-        ConjugateGradients(product, precondition, b, x, 20, 0.0);
-        RestraintNormalMatrixGPU gpu(0, params, atoms.size(), xyz);
-        gpu.At(set, xyzb);
-        gpu.SetSolve(h, start, element, inverse);
-        std::vector<double> x_gpu, x_again;
-        gpu.Solve(b, x_gpu, 20);
-        gpu.Solve(b, x_again, 20);
-        REQUIRE(x_gpu.size() == n);
-        CHECK(x_gpu == x_again);   // a fixed order: the same bits every time
-        double num = 0, den = 0;
-        for (size_t i = 0; i < n; i++) {
-            num += (x_gpu[i] - x[i]) * (x_gpu[i] - x[i]);
-            den += x[i] * x[i];
-        }
-        CAPTURE(std::sqrt(num / den));
-        CHECK(std::sqrt(num / den) < 1e-5);
-    }
-}
-
-TEST_CASE("RefinementXray_gradient_GPU", "[Refinement]") {
-    if (get_gpu_count() == 0)
-        return;
-    for (const char *group : {"P 1", "P 21 21 21", "C 1 2 1", "P 61 2 2"}) {
-        CAPTURE(group);
-        const gemmi::SpaceGroup &sg = *gemmi::find_spacegroup_by_name(group);
-        const gemmi::UnitCell cell = sg.crystal_system() == gemmi::CrystalSystem::Hexagonal
-                                         ? gemmi::UnitCell(30, 30, 45, 90, 90, 120)
-                                         : gemmi::UnitCell(28, 31, 34, 90, sg.number == 5 ? 104 : 90, 90);
-        gemmi::Structure truth = random_crystal(cell, group, 240, 7);
-        gemmi::Model model = shaken(truth.models[0], 0.3, 4.0, 8);
-        RefinementReflections refl = PrepareRefinementReflections(asu_reflections(cell, sg, 2.2), cell, sg, 2.2);
-        auto cpu = MakeRefinementEngineCPU(cell, sg, 2.2, refl, 4);
-        cpu->SetBlur(RefinementBlur(cell, sg, 2.2, 5.0));
-        set_observations(*cpu, refl, truth.models[0], model);
-        // the GPU engine sees the same observations: it is made after they are set
-        auto gpu = MakeRefinementEngineGPU(0, cell, sg, 2.2, refl, model, 300.0, SIZE_MAX);
-        REQUIRE(gpu);
-        gpu->SetBlur(RefinementBlur(cell, sg, 2.2, 5.0));
-        std::vector<std::complex<float>> f;
-        cpu->Fcalc(model, f);
-        XrayRowModel rows;
-        rows.k_total.assign(refl.Size(), 1.0f);
-        rows.fmask.assign(refl.Size(), {0, 0});
-        EstimateLikelihoodParameters(refl, f, rows);
-        cpu->SetRowModel(rows);
-        gpu->SetRowModel(rows);
-
-        std::vector<std::complex<float>> fg;
-        gpu->Fcalc(model, fg);
-        double num = 0, den = 0;
-        for (size_t m = 0; m < f.size(); m++) {
-            num += std::abs(f[m] - fg[m]);
-            den += std::abs(f[m]);
-        }
-        CHECK(num / den < 1e-3);
-
-        std::vector<std::array<double, 4>> gc, gg;
-        const double tc = cpu->Evaluate(model, &gc);
-        const double tg = gpu->Evaluate(model, &gg);
-        CHECK(tg == Catch::Approx(tc).epsilon(1e-4));
-        double max_g = 0;
-        for (const auto &g : gc)
-            for (int c = 0; c < 4; c++)
-                max_g = std::max(max_g, std::fabs(g[c]));
-        for (size_t i = 0; i < gc.size(); i++)
-            for (int c = 0; c < 4; c++) {
-                CAPTURE(i, c);
-                CHECK(std::fabs(gg[i][c] - gc[i][c]) < 0.01 * max_g);
-            }
-        check_xray_gradient(*gpu, model, 0.05);
-    }
-}
-#endif
-
 TEST_CASE("RefinementMinimiser_quadratic", "[Refinement]") {
     // f = sum a_k (x_k - 1)^2 with curvatures spread over two decades
     const size_t n = 50;
@@ -1396,95 +930,89 @@ TEST_CASE("Refinement_restrained_recovers_model", "[Refinement]") {
         }
     }
     Logger logger("RefinementTest");
-    for (bool gpu : {false, true}) {
-        if (gpu && get_gpu_count() == 0)
-            continue;
-        CAPTURE(gpu);
-        RefinementSettings settings;
-        settings.gpu = gpu;
-        settings.nthreads = 4;
-        settings.weight_ladder = {0.0625};
-        settings.adp_ladder = {4.0};
-        settings.max_steps = 2;
-        settings.final_ladder = {1.0};
-        settings.riding_hydrogens = false;   // the data were made without them
-        settings.solvent = true;
-        const RefinementResult r = RefineModel(start, merged, cell, sg, 1.0, logger, settings);
-        REQUIRE(r.ok);
-        CHECK(r.on_gpu == gpu);
-        CHECK(r.restrained_residues == 8);
-        CHECK(r.r_free < 0.6 * r.r_free_start);
-        CHECK(r.geometry.rmsd_bonds < r.geometry_start.rmsd_bonds);
-        double rms = 0;
-        std::vector<gemmi::Atom *> refined = atoms_of(r.model->models[0]);
-        std::erase_if(refined, [](const gemmi::Atom *a) { return a->is_hydrogen(); });   // the riding hydrogens
-        const std::vector<gemmi::Atom *> ref = atoms_of(truth.models[0]);
-        REQUIRE(refined.size() == ref.size());   // the solvent build's placeholders not among them
-        for (const gemmi::Chain &ch : r.model->models[0].chains)
-            CHECK(ch.name != "~");
-        for (size_t i = 0; i < ref.size(); i++)
-            rms += refined[i]->pos.dist_sq(ref[i]->pos);
-        rms = std::sqrt(rms / ref.size());
-        CHECK(rms < 0.15);
-        // the map coefficients as amplitude and phase: FWT, FWT_no_fill and DELFWT non-negative, their phases in
-        // [0, 360); FWT filled where there is no FP, the other two missing there
-        REQUIRE(r.maps);
-        const auto &columns = r.maps->coefficients.columns;
-        REQUIRE(columns[6].label == "FWT");
-        REQUIRE(columns[8].label == "FWT_no_fill");
-        REQUIRE(columns[10].label == "DELFWT");
-        for (size_t c : {6, 8, 10})
-            for (size_t i = 0; i < columns[c].values.size(); i++) {
-                if (c != 6 && std::isnan(columns[3].values[i])) {
-                    CHECK(std::isnan(columns[c].values[i]));
-                    continue;
-                }
-                CHECK(columns[c].values[i] >= 0.0f);
-                CHECK(columns[c + 1].values[i] >= 0.0f);
-                CHECK(columns[c + 1].values[i] < 360.0f);
+    RefinementSettings settings;
+    settings.gpu = false;
+    settings.nthreads = 4;
+    settings.weight_ladder = {0.0625};
+    settings.adp_ladder = {4.0};
+    settings.max_steps = 2;
+    settings.final_ladder = {1.0};
+    settings.riding_hydrogens = false;   // the data were made without them
+    settings.solvent = true;
+    const RefinementResult r = RefineModel(start, merged, cell, sg, 1.0, logger, settings);
+    REQUIRE(r.ok);
+    CHECK(r.restrained_residues == 8);
+    CHECK(r.r_free < 0.6 * r.r_free_start);
+    CHECK(r.geometry.rmsd_bonds < r.geometry_start.rmsd_bonds);
+    double rms = 0;
+    std::vector<gemmi::Atom *> refined = atoms_of(r.model->models[0]);
+    std::erase_if(refined, [](const gemmi::Atom *a) { return a->is_hydrogen(); });   // the riding hydrogens
+    const std::vector<gemmi::Atom *> ref = atoms_of(truth.models[0]);
+    REQUIRE(refined.size() == ref.size());   // the solvent build's placeholders not among them
+    for (const gemmi::Chain &ch : r.model->models[0].chains)
+        CHECK(ch.name != "~");
+    for (size_t i = 0; i < ref.size(); i++)
+        rms += refined[i]->pos.dist_sq(ref[i]->pos);
+    rms = std::sqrt(rms / ref.size());
+    CHECK(rms < 0.15);
+    // the map coefficients as amplitude and phase: FWT, FWT_no_fill and DELFWT non-negative, their phases in
+    // [0, 360); FWT filled where there is no FP, the other two missing there
+    REQUIRE(r.maps);
+    const auto &columns = r.maps->coefficients.columns;
+    REQUIRE(columns[6].label == "FWT");
+    REQUIRE(columns[8].label == "FWT_no_fill");
+    REQUIRE(columns[10].label == "DELFWT");
+    for (size_t c : {6, 8, 10})
+        for (size_t i = 0; i < columns[c].values.size(); i++) {
+            if (c != 6 && std::isnan(columns[3].values[i])) {
+                CHECK(std::isnan(columns[c].values[i]));
+                continue;
             }
-
-        // one trial at a time instead of three side by side (sharing a card's tables, mask and scale fit): the same
-        // model, bit for bit
-        RefinementSettings one = settings;
-        one.max_trials_at_once = 1;
-        const RefinementResult s = RefineModel(start, merged, cell, sg, 1.0, logger, one);
-        REQUIRE(s.ok);
-        CHECK(s.r_free == r.r_free);
-        // the same trials kept, those run ahead where the slots take them left out
-        CHECK(s.trials.size() == r.trials.size());
-        CHECK(s.adp_trials.size() == r.adp_trials.size());
-        CHECK(s.adp_model == r.adp_model);
-        const std::vector<gemmi::Atom *> a_side = atoms_of(r.model->models[0]), a_one = atoms_of(s.model->models[0]);
-        REQUIRE(a_one.size() == a_side.size());
-        size_t same = 0;
-        for (size_t i = 0; i < a_one.size(); i++)
-            same += a_one[i]->pos.x == a_side[i]->pos.x && a_one[i]->pos.y == a_side[i]->pos.y &&
-                    a_one[i]->pos.z == a_side[i]->pos.z && a_one[i]->b_iso == a_side[i]->b_iso;
-        CHECK(same == a_one.size());
-        // and the maps and what is read off them after it
-        CHECK(s.mean_fom == r.mean_fom);
-        CHECK(s.difference_map_rms == r.difference_map_rms);
-        REQUIRE(s.blobs.size() == r.blobs.size());
-        for (size_t i = 0; i < s.blobs.size(); i++) {
-            CHECK(s.blobs[i].centroid.dist(r.blobs[i].centroid) == 0.0);
-            CHECK(s.blobs[i].score == r.blobs[i].score);
+            CHECK(columns[c].values[i] >= 0.0f);
+            CHECK(columns[c + 1].values[i] >= 0.0f);
+            CHECK(columns[c + 1].values[i] < 360.0f);
         }
-        REQUIRE(s.solvent);
-        REQUIRE(r.solvent);
-        CHECK(s.solvent->size() == r.solvent->size());
 
-        // cut short before the first weight trial: the model as placed comes back, no trial chosen
-        const std::atomic<bool> cancel{true};
-        settings.cancel = &cancel;
-        const RefinementResult c = RefineModel(start, merged, cell, sg, 1.0, logger, settings);
-        REQUIRE(c.ok);
-        CHECK(c.cancelled);
-        CHECK_FALSE(c.restrained);
-        CHECK(c.trials.empty());
-        CHECK(c.model != nullptr);
-        CHECK_FALSE(r.cancelled);
+    // one trial at a time instead of three side by side (sharing a card's tables, mask and scale fit): the same
+    // model, bit for bit
+    RefinementSettings one = settings;
+    one.max_trials_at_once = 1;
+    const RefinementResult s = RefineModel(start, merged, cell, sg, 1.0, logger, one);
+    REQUIRE(s.ok);
+    CHECK(s.r_free == r.r_free);
+    // the same trials kept, those run ahead where the slots take them left out
+    CHECK(s.trials.size() == r.trials.size());
+    CHECK(s.adp_trials.size() == r.adp_trials.size());
+    CHECK(s.adp_model == r.adp_model);
+    const std::vector<gemmi::Atom *> a_side = atoms_of(r.model->models[0]), a_one = atoms_of(s.model->models[0]);
+    REQUIRE(a_one.size() == a_side.size());
+    size_t same = 0;
+    for (size_t i = 0; i < a_one.size(); i++)
+        same += a_one[i]->pos.x == a_side[i]->pos.x && a_one[i]->pos.y == a_side[i]->pos.y &&
+                a_one[i]->pos.z == a_side[i]->pos.z && a_one[i]->b_iso == a_side[i]->b_iso;
+    CHECK(same == a_one.size());
+    // and the maps and what is read off them after it
+    CHECK(s.mean_fom == r.mean_fom);
+    CHECK(s.difference_map_rms == r.difference_map_rms);
+    REQUIRE(s.blobs.size() == r.blobs.size());
+    for (size_t i = 0; i < s.blobs.size(); i++) {
+        CHECK(s.blobs[i].centroid.dist(r.blobs[i].centroid) == 0.0);
+        CHECK(s.blobs[i].score == r.blobs[i].score);
     }
+    REQUIRE(s.solvent);
+    REQUIRE(r.solvent);
+    CHECK(s.solvent->size() == r.solvent->size());
+
+    // cut short before the first weight trial: the model as placed comes back, no trial chosen
+    const std::atomic<bool> cancel{true};
+    settings.cancel = &cancel;
+    const RefinementResult c = RefineModel(start, merged, cell, sg, 1.0, logger, settings);
+    REQUIRE(c.ok);
+    CHECK(c.cancelled);
+    CHECK_FALSE(c.restrained);
+    CHECK(c.trials.empty());
+    CHECK(c.model != nullptr);
+    CHECK_FALSE(r.cancelled);
 }
 
 // Two copies of a tRNA: with a slot for every ladder trial, the NCS rungs run ahead at both B weights and the
@@ -1754,7 +1282,7 @@ TEST_CASE("Refinement_special_position", "[Refinement]") {
 }
 
 // Single-atom ions scatter as the ions they are (10 electrons for Mg2+, 18 for Cl-), every other atom as the
-// neutral atom whatever charge the file gives it; the CPU and the GPU engines score such a model alike.
+// neutral atom whatever charge the file gives it.
 TEST_CASE("Refinement_ion_form_factors", "[Refinement]") {
     CHECK(IonFormFactor<float>(gemmi::El::Mg, 2).calculate_sf(0.0f) == Catch::Approx(10.0).margin(0.02));
     CHECK(IonFormFactor<float>(gemmi::El::Mg, 0).calculate_sf(0.0f) == Catch::Approx(12.0).margin(0.02));
@@ -1784,13 +1312,6 @@ TEST_CASE("Refinement_ion_form_factors", "[Refinement]") {
     for (const gemmi::Residue &r : cpu.model->models[0].chains[0].residues)
         for (const gemmi::Atom &a : r.atoms)
             CHECK(static_cast<int>(a.charge) == (r.name == "MG" ? 2 : r.name == "CL" ? -1 : 0));
-    if (get_gpu_count() > 0) {
-        settings.gpu = true;
-        const RefinementResult gpu = RefineModel(st, merged, cell, sg, 1.0, logger, settings);
-        REQUIRE(gpu.ok);
-        CHECK(gpu.on_gpu);
-        CHECK(gpu.r_work_start == Catch::Approx(cpu.r_work_start).margin(1e-4));
-    }
 }
 
 // A model missing one anomalous scatterer, a zinc, and one water: the zinc's blob in the difference map reads a strong
@@ -1958,24 +1479,6 @@ TEST_CASE("RefinementNcs_two_copies", "[Refinement]") {
             CHECK(grad[i][c] == Catch::Approx((fp - fm) / (2 * h)).epsilon(1e-4).margin(1e-3));
         }
 
-#ifdef JFJOCH_USE_CUDA
-    if (get_gpu_count() > 0) {
-        const gemmi::SpaceGroup &p1 = *gemmi::find_spacegroup_by_name("P 1");
-        const gemmi::UnitCell wide_cell(40, 40, 40, 90, 90, 90);
-        std::vector<MergedReflection> merged = asu_reflections(wide_cell, p1, 3.0);
-        RefinementReflections refl = PrepareRefinementReflections(merged, wide_cell, p1, 3.0);
-        auto gpu = MakeRefinementEngineGPU(0, wide_cell, p1, 3.0, refl, st.models[0], 100.0, SIZE_MAX);
-        REQUIRE(gpu);
-        gpu->SetRestraints(0, set);
-        std::vector<std::array<double, 4>> ggpu;
-        const double egpu = gpu->EvaluateRestraints(0, xyzb, &ggpu);
-        CHECK(egpu == Catch::Approx(e).epsilon(1e-3));
-        for (size_t i = 0; i < xyzb.size(); i++)
-            for (int c = 0; c < 3; c++)
-                CHECK(ggpu[i][c] == Catch::Approx(grad[i][c]).epsilon(2e-3).margin(2e-2));
-    }
-#endif
-
     // one residue of the second copy (its 16th) distorted, each atom moved by 1.5 A in a direction of its own: its
     // restraints let go, the others hold
     size_t first = gemmi::count_atom_sites(st.models[0].chains[0]);
@@ -1994,64 +1497,6 @@ TEST_CASE("RefinementNcs_two_copies", "[Refinement]") {
     CHECK(NcsReleasedResidues(ncs, moved_xyzb) <= 3);
 }
 
-namespace {
-
-// Every other atom anisotropic, its dev random but traceless, up to a third of its B.
-std::vector<AtomAniso> random_aniso(const gemmi::Model &model, unsigned seed) {
-    std::mt19937 rng(seed);
-    std::uniform_real_distribution<double> d(-1.0, 1.0);
-    std::vector<AtomAniso> out;
-    int i = 0;
-    for (const gemmi::Chain &ch : model.chains)
-        for (const gemmi::Residue &r : ch.residues)
-            for (const gemmi::Atom &a : r.atoms) {
-                AtomAniso an;
-                an.on = (i++ % 2) == 0;
-                if (an.on) {
-                    const double u = a.b_iso / gemmi::u_to_b() / 3.0;
-                    double v[6];
-                    for (double &x : v)
-                        x = u * d(rng);
-                    const double t = (v[0] + v[1] + v[2]) / 3.0;
-                    an.dev = {static_cast<float>(v[0] - t), static_cast<float>(v[1] - t), static_cast<float>(v[2] - t),
-                              static_cast<float>(v[3] / 2), static_cast<float>(v[4] / 2), static_cast<float>(v[5] / 2)};
-                }
-                out.push_back(an);
-            }
-    return out;
-}
-
-// The engine's U gradient of a few anisotropic atoms against central differences of its own target.
-void check_u_gradient(RefinementEngine &engine, const gemmi::Model &model, std::vector<AtomAniso> &aniso,
-                      double tolerance) {
-    std::vector<std::array<double, 4>> grad;
-    engine.SetAniso(&aniso);
-    engine.Evaluate(model, &grad);
-    const std::vector<std::array<double, 6>> gu = engine.UGradient();
-    REQUIRE(gu.size() == aniso.size());
-    double max_g = 0;
-    for (size_t i = 0; i < gu.size(); i++)
-        for (int c = 0; c < 6; c++)
-            max_g = std::max(max_g, std::fabs(gu[i][c]));
-    const double h = 2e-3;   // A^2
-    for (size_t i = 0; i < aniso.size(); i += 2 * (aniso.size() / 14)) {
-        REQUIRE(aniso[i].on);
-        for (int c = 0; c < 6; c++) {
-            const float v0 = aniso[i].dev[c];
-            aniso[i].dev[c] = static_cast<float>(v0 + h);
-            const double fp = engine.Evaluate(model, nullptr);
-            aniso[i].dev[c] = static_cast<float>(v0 - h);
-            const double fm = engine.Evaluate(model, nullptr);
-            aniso[i].dev[c] = v0;
-            const double fd = (fp - fm) / (2 * h);
-            CAPTURE(i, c, fd, gu[i][c], max_g);
-            CHECK(std::fabs(fd - gu[i][c]) < tolerance * std::max(std::fabs(fd), 0.05 * max_g));
-        }
-    }
-}
-
-}  // namespace
-
 TEST_CASE("RefinementXray_aniso_gradient_CPU", "[Refinement]") {
     for (const char *group : {"P 1", "P 21 21 21"}) {
         CAPTURE(group);
@@ -2069,94 +1514,6 @@ TEST_CASE("RefinementXray_aniso_gradient_CPU", "[Refinement]") {
         check_xray_gradient(*cpu, model, 0.03);
     }
 }
-
-#ifdef JFJOCH_USE_CUDA
-TEST_CASE("RefinementXray_aniso_gradient_GPU", "[Refinement]") {
-    if (get_gpu_count() == 0)
-        return;
-    const char *group = "P 21 21 21";
-    const gemmi::SpaceGroup &sg = *gemmi::find_spacegroup_by_name(group);
-    const gemmi::UnitCell cell(28, 31, 34, 90, 90, 90);
-    gemmi::Structure truth = random_crystal(cell, group, 240, 7);
-    gemmi::Model model = shaken(truth.models[0], 0.3, 4.0, 8);
-    RefinementReflections refl = PrepareRefinementReflections(asu_reflections(cell, sg, 2.0), cell, sg, 2.0);
-    auto cpu = MakeRefinementEngineCPU(cell, sg, 2.0, refl, 4);
-    cpu->SetBlur(RefinementBlur(cell, sg, 2.0, 5.0));
-    set_observations(*cpu, refl, truth.models[0], model);
-    auto gpu = MakeRefinementEngineGPU(0, cell, sg, 2.0, refl, model, 300.0, SIZE_MAX);
-    REQUIRE(gpu);
-    gpu->SetBlur(RefinementBlur(cell, sg, 2.0, 5.0));
-    std::vector<std::complex<float>> f;
-    std::vector<AtomAniso> aniso = random_aniso(model, 9);
-    cpu->SetAniso(&aniso);
-    gpu->SetAniso(&aniso);
-    cpu->Fcalc(model, f);
-    XrayRowModel rows;
-    rows.k_total.assign(refl.Size(), 1.0f);
-    rows.fmask.assign(refl.Size(), {0, 0});
-    EstimateLikelihoodParameters(refl, f, rows);
-    cpu->SetRowModel(rows);
-    gpu->SetRowModel(rows);
-    std::vector<std::complex<float>> fg;
-    gpu->Fcalc(model, fg);
-    double num = 0, den = 0;
-    for (size_t m = 0; m < f.size(); m++) {
-        num += std::abs(f[m] - fg[m]);
-        den += std::abs(f[m]);
-    }
-    CHECK(num / den < 1e-3);
-    std::vector<std::array<double, 4>> gc, gg;
-    cpu->Evaluate(model, &gc);
-    const std::vector<std::array<double, 6>> uc = cpu->UGradient();
-    gpu->Evaluate(model, &gg);
-    const std::vector<std::array<double, 6>> ug = gpu->UGradient();
-    REQUIRE(ug.size() == uc.size());
-    double max_g = 0, max_u = 0;
-    for (size_t i = 0; i < gc.size(); i++) {
-        for (int c = 0; c < 4; c++)
-            max_g = std::max(max_g, std::fabs(gc[i][c]));
-        for (int c = 0; c < 6; c++)
-            max_u = std::max(max_u, std::fabs(uc[i][c]));
-    }
-    for (size_t i = 0; i < gc.size(); i++) {
-        CAPTURE(i);
-        for (int c = 0; c < 4; c++)
-            CHECK(std::fabs(gg[i][c] - gc[i][c]) < 0.01 * max_g);
-        for (int c = 0; c < 6; c++)
-            CHECK(std::fabs(ug[i][c] - uc[i][c]) < 0.01 * max_u);
-    }
-    check_u_gradient(*gpu, model, aniso, 0.08);
-}
-
-// The GPU engine's evaluation with the gradient, timed on a protein-sized case: about 5500 atoms in the asymmetric
-// unit of a P 21 21 21 cell at 1.6 A, the density of a protein's atoms with their hydrogens. Run by hand, under a
-// profiler for the time of each kernel.
-TEST_CASE("RefinementGPU_Benchmark", "[.][refine_bench]") {
-    if (get_gpu_count() == 0)
-        return;
-    const char *group = "P 21 21 21";
-    const gemmi::SpaceGroup &sg = *gemmi::find_spacegroup_by_name(group);
-    const gemmi::UnitCell cell(60, 64, 69, 90, 90, 90);
-    const double d_min = 1.6;
-    gemmi::Structure truth = random_crystal(cell, group, 5500, 7);
-    gemmi::Model model = shaken(truth.models[0], 0.3, 4.0, 8);
-    RefinementReflections refl = PrepareRefinementReflections(asu_reflections(cell, sg, d_min), cell, sg, d_min);
-    auto gpu = MakeRefinementEngineGPU(0, cell, sg, d_min, refl, model, 300.0, SIZE_MAX);
-    REQUIRE(gpu);
-    gpu->SetBlur(RefinementBlur(cell, sg, d_min, 5.0));
-    set_observations(*gpu, refl, truth.models[0], model);
-    std::vector<std::array<double, 4>> g;
-    gpu->Evaluate(model, &g);
-    const int n = 200;
-    const auto start = std::chrono::steady_clock::now();
-    double t = 0;
-    for (int i = 0; i < n; i++)
-        t += gpu->Evaluate(model, &g);
-    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-    printf("RefinementGPU_Benchmark: %zu atoms, %zu reflections, %.3f ms per evaluation (target %.6g)\n",
-           atoms_of(model).size(), refl.Size(), ms / n, t / n);
-}
-#endif
 
 // RefinementGPU_Benchmark's crystal on the CPU, with every atom isotropic and then with half of them anisotropic:
 // the time of an evaluation with the gradient, and the target and the sum of the gradient, to compare builds by.
@@ -2377,35 +1734,6 @@ TEST_CASE("RefinementADP_tls_segments", "[Refinement]") {
     CHECK(TlsSegments(residues, pos, b, 3, 25).size() == 2);
 }
 
-namespace {
-
-// A twinned test case in P 4, whose lattice adds the twin law: the reflections of the group's ASU to 2.2 A with
-// every fourth of the zone l = 1 left out, so that some twin mates are rows of their own, and the free set drawn
-// on the lattice's holohedry (AssignRfreeFlags) so that no twin pair is split.
-struct TwinCase {
-    gemmi::UnitCell cell{30, 30, 40, 90, 90, 90};
-    const gemmi::SpaceGroup &sg = *gemmi::find_spacegroup_by_name("P 4");
-    gemmi::Op law;
-    std::vector<MergedReflection> merged;
-    RefinementReflections refl;
-
-    TwinCase() {
-        const std::vector<gemmi::Op> laws = RefinementTwinLaws(cell, sg);
-        REQUIRE(laws.size() == 1);
-        law = laws[0];
-        merged = asu_reflections(cell, sg, 2.2);
-        int i = 0;
-        std::erase_if(merged, [&](const MergedReflection &r) { return r.l == 1 && i++ % 4 == 0; });
-        AssignRfreeFlags(merged, sg, 0.05, 0,
-                         UnitCell{static_cast<float>(cell.a), static_cast<float>(cell.b), static_cast<float>(cell.c),
-                                  90, 90, 90});
-        refl = PrepareRefinementReflections(merged, cell, sg, 2.2);
-        CHECK(SetTwinLaw(refl, cell, sg, 2.2, law) == 0);
-    }
-};
-
-}  // namespace
-
 TEST_CASE("RefinementTwin_laws_and_mates", "[Refinement]") {
     TwinCase t;
     CHECK(RefinementTwinLaws(t.cell, *gemmi::find_spacegroup_by_name("P 4 2 2")).empty());
@@ -2501,27 +1829,6 @@ TEST_CASE("RefinementTwin_gradient", "[Refinement]") {
     cpu->SetRowModel(rows);
     // the CPU engine kept a reference to t.refl and reads the observations set above
     check_xray_gradient(*cpu, model, 0.03);
-#ifdef JFJOCH_USE_CUDA
-    if (get_gpu_count() > 0) {
-        auto gpu = MakeRefinementEngineGPU(0, t.cell, t.sg, 2.2, t.refl, model, 300.0, SIZE_MAX);
-        REQUIRE(gpu);
-        gpu->SetBlur(RefinementBlur(t.cell, t.sg, 2.2, 5.0));
-        gpu->SetRowModel(rows);
-        std::vector<std::array<double, 4>> gc, gg;
-        const double tc = cpu->Evaluate(model, &gc);
-        const double tg = gpu->Evaluate(model, &gg);
-        CHECK(tg == Catch::Approx(tc).epsilon(1e-4));
-        double max_g = 0;
-        for (const auto &g : gc)
-            for (int c = 0; c < 4; c++)
-                max_g = std::max(max_g, std::fabs(g[c]));
-        for (size_t i = 0; i < gc.size(); i++)
-            for (int c = 0; c < 4; c++) {
-                CAPTURE(i, c);
-                CHECK(std::fabs(gg[i][c] - gc[i][c]) < 0.01 * max_g);
-            }
-    }
-#endif
 }
 
 TEST_CASE("RefinementTwin_domains_gradient", "[Refinement]") {
@@ -2560,27 +1867,6 @@ TEST_CASE("RefinementTwin_domains_gradient", "[Refinement]") {
     EstimateLikelihoodParameters(refl, TwinnedModel(refl, rows, f), rows);
     cpu->SetRowModel(rows);
     check_xray_gradient(*cpu, model, 0.03);
-#ifdef JFJOCH_USE_CUDA
-    if (get_gpu_count() > 0) {
-        auto gpu = MakeRefinementEngineGPU(0, cell, sg, 2.4, refl, model, 300.0, SIZE_MAX);
-        REQUIRE(gpu);
-        gpu->SetBlur(RefinementBlur(cell, sg, 2.4, 5.0));
-        gpu->SetRowModel(rows);
-        std::vector<std::array<double, 4>> gc, gg;
-        const double tc = cpu->Evaluate(model, &gc);
-        const double tg = gpu->Evaluate(model, &gg);
-        CHECK(tg == Catch::Approx(tc).epsilon(1e-4));
-        double max_g = 0;
-        for (const auto &g : gc)
-            for (int c = 0; c < 4; c++)
-                max_g = std::max(max_g, std::fabs(g[c]));
-        for (size_t a = 0; a < gc.size(); a++)
-            for (int c = 0; c < 4; c++) {
-                CAPTURE(a, c);
-                CHECK(std::fabs(gg[a][c] - gc[a][c]) < 0.01 * max_g);
-            }
-    }
-#endif
 }
 
 TEST_CASE("Refinement_twin_decided", "[Refinement]") {

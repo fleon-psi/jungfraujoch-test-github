@@ -72,6 +72,10 @@ public:
     HDF5ImageLocator::Location Resolve(int64_t global) const;
     [[nodiscard]] bool IsGap(int64_t global) const { return locator_.IsGap(global); }
 
+    // Whether the image was ever written: a lost image has a place in the data file, but no chunk. Files of
+    // Jungfraujoch up to 1.0.2 end before the lost images at their end.
+    [[nodiscard]] bool IsWritten(const HDF5ImageLocator::Location &loc) const;
+
     // Read the pixels at a resolved location into a CompressedImage backed by `buffer`. Templated on
     // the allocator so a caller can hand over a buffer that does not zero what it is about to
     // overwrite (RawByteBuffer).
@@ -129,6 +133,7 @@ private:
         // HDF5 addresses count from the end of the user block, so they are file offsets only once
         // its size is added. Zero for everything this project writes, but not for every file.
         uint64_t user_block = 0;
+        hsize_t images = 0;
         hsize_t width = 0;
         hsize_t height = 0;
         CompressedImageMode mode{};

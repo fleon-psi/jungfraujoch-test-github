@@ -24,6 +24,9 @@ class FileWriter {
     std::unique_ptr<ZMQSocket> finalized_file_socket;
     std::function<void(const HDF5DataFileStatistics &)> file_closed_callback;
 
+    CompressionAlgorithm image_compression = CompressionAlgorithm::NO_COMPRESSION; // of the last image written
+    uint64_t images_in_run = 0; // one past the highest image known to have been collected, also if it was lost
+
     std::unordered_set<uint64_t> closed_files;
     // File numbers with a live HDF5DataFile, in order. CloseOldFiles walks this and not `files`, whose
     // slots stay (empty) for every file of the run - a thousand of them for a long run, visited on every
@@ -36,6 +39,7 @@ class FileWriter {
     void AddStats(const std::optional<HDF5DataFileStatistics>& s);
     void CloseFile(uint64_t file_number);
     void CloseOldFiles(uint64_t current_image_number);
+    void WriteLostFiles();
 
 public:
     // check_overwrite_at_start: fail the constructor if an output file already

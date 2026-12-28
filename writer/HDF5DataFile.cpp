@@ -64,9 +64,20 @@ declared_pixel_signed(msg.pixel_signed) {
     plugins.emplace_back(std::make_unique<HDF5DataFilePluginPerformance>());
 }
 
-std::optional<HDF5DataFileStatistics> HDF5DataFile::Close() {
+void HDF5DataFile::ResizePerImageArrays(size_t images) {
+    timestamp.resize(images);
+    exptime.resize(images);
+    // Until an image arrives, and for good if it is lost, its number is the one of its place in the run
+    while (number.size() < images)
+        number.push_back(image_low + number.size());
+}
+
+std::optional<HDF5DataFileStatistics> HDF5DataFile::Close(uint64_t images_in_run) {
     if (!data_file)
         return {};
+
+    const size_t images = std::min<size_t>(images_per_file, images_in_run - image_low);
+    ResizePerImageArrays(images);
 
     HDF5Group group_exp(*data_file, "/entry/detector");
     group_exp.NXClass("NXcollection");
@@ -76,13 +87,13 @@ std::optional<HDF5DataFileStatistics> HDF5DataFile::Close() {
     group_exp.SaveVector("number", number);
 
     for (auto &p: plugins)
-        p->WriteFinal(*data_file);
+        p->WriteFinal(*data_file, images);
 
     if (data_set) {
-        data_set->SetExtent({max_image_number + 1, ypixel, xpixel});
+        data_set->SetExtent({images, ypixel, xpixel});
         data_set
                 ->Attr("image_nr_low", (int32_t) (image_low + 1))
-                .Attr("image_nr_high", (int32_t) (image_low + 1 + max_image_number));
+                .Attr("image_nr_high", (int32_t) (image_low + images));
         data_set->Close();
         data_set.reset();
     }
@@ -163,7 +174,8 @@ void HDF5DataFile::CreateFile(const DataMessage& msg, std::shared_ptr<HDF5File> 
                                                                   msg.image.GetByteDepth()));
         dcpl.SetChunking( {1, ypixel, xpixel});
 
-        H5Pset_fill_time(dcpl.GetID(), H5D_FILL_TIME_NEVER);
+        // An image that was lost has no chunk, and reads as the error marker. (With H5D_FILL_TIME_NEVER HDF5
+        // would leave the reader's buffer as it was.)
         H5Pset_alloc_time(dcpl.GetID(), H5D_ALLOC_TIME_INCR);
 
         switch (msg.image.GetMode()) {
@@ -175,6 +187,15 @@ void HDF5DataFile::CreateFile(const DataMessage& msg, std::shared_ptr<HDF5File> 
                 break;
             case CompressedImageMode::Int32:
                 dcpl.SetFillValue32(INT32_MIN);
+                break;
+            case CompressedImageMode::Uint8:
+                dcpl.SetFillValueU8(UINT8_MAX);
+                break;
+            case CompressedImageMode::Uint16:
+                dcpl.SetFillValueU16(UINT16_MAX);
+                break;
+            case CompressedImageMode::Uint32:
+                dcpl.SetFillValueU32(UINT32_MAX);
                 break;
             default:
                 break;
@@ -188,6 +209,15 @@ void HDF5DataFile::CreateFile(const DataMessage& msg, std::shared_ptr<HDF5File> 
 
     for (auto &p: plugins)
         p->OpenFile(*data_file, msg, images_per_file);
+}
+
+void HDF5DataFile::CreateEmptyFile(const StartMessage &msg, CompressionAlgorithm compression) {
+    manage_file = true;
+    DataMessage no_image{};
+    no_image.image = CompressedImage(nullptr, 0, msg.image_size_x, msg.image_size_y,
+                                     CalcImageMode(msg.bit_depth_image / 8, false, msg.pixel_signed),
+                                     compression);
+    CreateFile(no_image, std::make_shared<HDF5File>(tmp_filename));
 }
 
 void HDF5DataFile::Write(const DataMessage &msg, uint64_t image_number) {
@@ -205,9 +235,7 @@ void HDF5DataFile::Write(const DataMessage &msg, uint64_t image_number) {
 
     if (new_file || (static_cast<int64_t>(image_number) > max_image_number)) {
         max_image_number = image_number;
-        timestamp.resize(max_image_number + 1);
-        exptime.resize(max_image_number + 1);
-        number.resize(max_image_number + 1);
+        ResizePerImageArrays(max_image_number + 1);
         new_file = false;
     }
 

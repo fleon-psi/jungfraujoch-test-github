@@ -3,7 +3,6 @@
 
 #include <catch2/catch_all.hpp>
 
-#ifdef JFJOCH_USE_CUDA
 #include <algorithm>
 #include <random>
 #include <utility>
@@ -11,14 +10,11 @@
 
 #include "../common/CUDAWrapper.h"
 #include "../image_analysis/scale_merge/PairSortGPU.h"
+#include "GpuParity.h"
 
 // The device sort against std::sort, with many repeated first and second values (so both keys decide)
 // and whole duplicate pairs.
-TEST_CASE("SortPairsGPU: the order std::sort leaves", "[PairSortGPU]") {
-    if (get_gpu_count() == 0) {
-        WARN("No CUDA GPU present. Skipping SortPairsGPU");
-        return;
-    }
+TEST_CASE("SortPairsGPU: the order std::sort leaves", "[gpu][PairSort]") {
     std::mt19937 rng(5);
     std::uniform_int_distribution<int> coarse(0, 200);
     std::exponential_distribution<double> fine(1.0);
@@ -28,6 +24,5 @@ TEST_CASE("SortPairsGPU: the order std::sort leaves", "[PairSortGPU]") {
     auto host = v;
     std::sort(host.begin(), host.end());
     SortPairsGPU(v);
-    CHECK(v == host);
+    CHECK_PARITY("Pair sort", "elements out of place", DifferingBits(v, host), 0);
 }
-#endif

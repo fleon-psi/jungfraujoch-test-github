@@ -38,20 +38,20 @@ void HDF5DataFilePluginDetector::Write(const DataMessage &msg, uint64_t image_nu
         efficiency[image_number] = 1.0;
 }
 
-void HDF5DataFilePluginDetector::WriteFinal(HDF5File &data_file) {
+void HDF5DataFilePluginDetector::WriteFinal(HDF5File &data_file, size_t images) {
     const std::string prefix = integrated_format ? "/entry/instrument/detector/detectorSpecific" : "/entry/detector";
 
     if (!jf_info.empty())
-        data_file.SaveVector(prefix + "/det_info", jf_info.vec());
+        data_file.SaveVector(prefix + "/det_info", jf_info.vec(images));
     if (!storage_cell.empty())
-        data_file.SaveVector(prefix + "/storage_cell_image", storage_cell.vec());
+        data_file.SaveVector(prefix + "/storage_cell_image", storage_cell.vec(images));
     if (!receiver_aq_dev_delay.empty())
-        data_file.SaveVector(prefix + "/rcv_delay", receiver_aq_dev_delay.vec());
+        data_file.SaveVector(prefix + "/rcv_delay", receiver_aq_dev_delay.vec(images));
     if (!receiver_free_buffers.empty())
-        data_file.SaveVector(prefix + "/rcv_free_send_buffers", receiver_free_buffers.vec());
+        data_file.SaveVector(prefix + "/rcv_free_send_buffers", receiver_free_buffers.vec(images));
     if (!packets_received.empty())
-        data_file.SaveVector(prefix + "/packets_received", packets_received.vec());
+        data_file.SaveVector(prefix + "/packets_received", packets_received.vec(images));
     if (!packets_expected.empty())
-        data_file.SaveVector(prefix + "/packets_expected", packets_expected.vec());
-    data_file.SaveVector(prefix + "/data_collection_efficiency_image", efficiency.vec());
+        data_file.SaveVector(prefix + "/packets_expected", packets_expected.vec(images));
+    data_file.SaveVector(prefix + "/data_collection_efficiency_image", efficiency.vec(images));
 }

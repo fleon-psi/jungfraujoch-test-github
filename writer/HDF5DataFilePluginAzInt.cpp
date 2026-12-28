@@ -32,7 +32,6 @@ void HDF5DataFilePluginAzInt::Write(const DataMessage &msg, uint64_t image_numbe
     if (az_int_bin_to_q.empty() || q_bins <= 0 || azimuthal_bins <= 0)
         return;
 
-    max_image_number = std::max<size_t>(max_image_number, image_number);
     const size_t n = azimuthal_bins * q_bins;
     const auto [it, inserted] = blocks.try_emplace(image_number / PROFILE_BLOCK_IMAGES);
     ProfileBlock &b = it->second;
@@ -53,7 +52,7 @@ void HDF5DataFilePluginAzInt::Write(const DataMessage &msg, uint64_t image_numbe
 }
 
 // Images [block * PROFILE_BLOCK_IMAGES, + PROFILE_BLOCK_IMAGES) of the profile datasets, which grow to take
-// them; WriteFinal cuts them to the images written. A block with no image written is never flushed, so its rows
+// them; WriteFinal cuts them to the images of the file. A block with no image written is never flushed, so its rows
 // read the NaN fill value, as a missing image inside a block does.
 void HDF5DataFilePluginAzInt::FlushBlock(uint64_t block, const ProfileBlock &b) {
     const hsize_t first = block * PROFILE_BLOCK_IMAGES;
@@ -78,11 +77,11 @@ void HDF5DataFilePluginAzInt::FlushBlock(uint64_t block, const ProfileBlock &b) 
         save("/entry/azint/image_std", b.image_std);
 }
 
-void HDF5DataFilePluginAzInt::WriteFinal(HDF5File &data_file) {
+void HDF5DataFilePluginAzInt::WriteFinal(HDF5File &data_file, size_t images) {
     for (const auto &[block, b] : blocks)
         FlushBlock(block, b);
     blocks.clear();
     for (const char *name : {"/entry/azint/image", "/entry/azint/image_std"})
         if (rows > 0 && data_file.Exists(name))
-            HDF5DataSet(data_file, name).SetExtent({max_image_number + 1, azimuthal_bins, q_bins});
+            HDF5DataSet(data_file, name).SetExtent({images, azimuthal_bins, q_bins});
 }

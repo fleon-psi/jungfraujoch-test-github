@@ -49,6 +49,8 @@ class HDF5DataFile {
 
     int32_t image_low;
 
+    void ResizePerImageArrays(size_t images);
+
     bool closed = false;
 
     bool overwrite = false;
@@ -57,9 +59,14 @@ class HDF5DataFile {
 public:
     HDF5DataFile(const StartMessage &msg, uint64_t file_number, const std::string &filename);
     ~HDF5DataFile();
-    std::optional<HDF5DataFileStatistics> Close();
+    // images_in_run: images of the whole run, lost ones included. The file is closed at its full length - only
+    // the last file of a run is shorter - and the slot of a lost image reads as the error marker: a reader finds
+    // an image by counting images_per_file for each file before it.
+    std::optional<HDF5DataFileStatistics> Close(uint64_t images_in_run);
     void Write(const DataMessage& msg, uint64_t image_number);
     size_t GetNumImages() const;
 
     void CreateFile(const DataMessage& msg, std::shared_ptr<HDF5File> data_file);
+    // The file of images that were all lost
+    void CreateEmptyFile(const StartMessage &msg, CompressionAlgorithm compression);
 };

@@ -1,0 +1,7 @@
+{
+ "_comment": "Site config of the end-to-end test (README: 'The end-to-end test'), for CI as it is: the images in e2e_data/open/9zlo/ and the run directories in e2e_data/runs/ beside this file. No pdb_cache, no network.",
+ "runs_root": "e2e_data/runs",
+ "arms": {
+  "open": {"data_root": "e2e_data/open"}
+ }
+}
