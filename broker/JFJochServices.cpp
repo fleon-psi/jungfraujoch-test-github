@@ -320,13 +320,13 @@ std::vector<DeviceStatus> JFJochServices::GetDeviceStatus() const {
 ZMQPreviewSettings JFJochServices::GetPreviewSocketSettings() {
     if (receiver)
         return receiver->GetPreviewSocketSettings();
-    return {};
+    return {.enabled = false};
 }
 
 ZMQMetadataSettings JFJochServices::GetMetadataSocketSettings() {
     if (receiver)
         return receiver->GetMetadataSocketSettings();
-    return {};
+    return {.enabled = false};
 }
 
 void JFJochServices::SetPreviewSocketSettings(const ZMQPreviewSettings &input) {

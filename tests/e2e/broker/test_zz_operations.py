@@ -13,12 +13,6 @@ NOT_COVERED = {
     ("GET", "/rugnux/map.ccp4"): "needs a live analysis that ends with a structure: real images and a GPU",
 }
 
-# Answers that the definition does not mention. To be added there, or not to be given.
-UNDOCUMENTED = {
-    ("PUT", "/config/internal_generator_image"): [500],
-    ("PUT", "/config/internal_generator_image.tiff"): [500],
-}
-
 
 @pytest.fixture(scope="module")
 def answers():
@@ -48,4 +42,4 @@ def test_every_operation_is_called(answers, record_property, capsys):
 def test_every_answer_is_defined(answers):
     undefined = {operation: sorted(codes - {int(code) for code in OPERATIONS[operation]["responses"]})
                  for operation, codes in answers.items()}
-    assert {operation: codes for operation, codes in undefined.items() if codes} == UNDOCUMENTED
+    assert {operation: codes for operation, codes in undefined.items() if codes} == {}

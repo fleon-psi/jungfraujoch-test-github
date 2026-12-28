@@ -4,28 +4,34 @@
 #include "PreviewCounter.h"
 #include "../common/JFJochException.h"
 
-PreviewCounter::PreviewCounter(const std::optional<std::chrono::microseconds> &in_period) : period(in_period), last_preview() {}
+PreviewCounter::PreviewCounter(std::chrono::microseconds in_period) : period(in_period), last_preview() {}
 
 bool PreviewCounter::GeneratePreview() {
     std::unique_lock ul(m);
 
-    if (!period.has_value())
+    if (!enabled)
         return false;
 
-    if (period.value().count() == 0)
+    if (period.count() == 0)
         return true;
     auto now = std::chrono::system_clock::now();
 
-    if (now > last_preview + period.value()) {
+    if (now > last_preview + period) {
         last_preview = now;
         return true;
     } else
         return false;
 }
 
-PreviewCounter &PreviewCounter::Period(const std::optional<std::chrono::microseconds> &in_period) {
+PreviewCounter &PreviewCounter::Enable(bool input) {
+    std::unique_lock ul(m);
+    enabled = input;
+    return *this;
+}
+
+PreviewCounter &PreviewCounter::Period(std::chrono::microseconds in_period) {
     // Refused here: an exception while an image is being sent would keep its slot of the image buffer for ever
-    if (in_period && in_period->count() < 0)
+    if (in_period.count() < 0)
         throw JFJochException(JFJochExceptionCategory::InputParameterBelowMin, "Preview period must be zero or above");
 
     std::unique_lock ul(m);
@@ -33,7 +39,12 @@ PreviewCounter &PreviewCounter::Period(const std::optional<std::chrono::microsec
     return *this;
 }
 
-std::optional<std::chrono::microseconds> PreviewCounter::GetPeriod() const {
+bool PreviewCounter::IsEnabled() const {
+    std::unique_lock ul(m);
+    return enabled;
+}
+
+std::chrono::microseconds PreviewCounter::GetPeriod() const {
     std::unique_lock ul(m);
     return period;
 }

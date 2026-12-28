@@ -445,6 +445,7 @@ void JFJochStateMachine::Start(const DatasetSettings &settings, bool async, std:
         experiment.StorageCellStart(0);
 
     experiment.IncrementRunNumber();
+    data_collection_started = true;
 
     SetState(JFJochState::Busy, "Preparing measurement", BrokerStatus::MessageSeverity::Info);
     measurement = std::async(std::launch::async, &JFJochStateMachine::MeasurementThread, this);
@@ -653,6 +654,9 @@ JFJochStateMachine::~JFJochStateMachine() {
 }
 
 std::optional<MeasurementStatistics> JFJochStateMachine::GetMeasurementStatistics() const {
+    if (!data_collection_started)
+        return {};
+
     MeasurementStatistics tmp{};
 
     tmp.file_prefix = experiment.GetFilePrefix();
@@ -831,7 +835,7 @@ void JFJochStateMachine::SelectDetector(int64_t id) {
     std::unique_lock ul(m);
 
     if ((id < 0) || (id >= detector_setup.size()))
-        throw JFJochException(JFJochExceptionCategory::ArrayOutOfBounds, "Detector doesn't exist");
+        throw JFJochException(JFJochExceptionCategory::InputParameterInvalid, "Detector doesn't exist");
 
     if (IsRunning())
         throw WrongDAQStateException("Cannot change detector during data collection");
@@ -978,6 +982,10 @@ void JFJochStateMachine::LoadInternalGeneratorImageTIFF(const std::string &s, ui
 
     if (state != JFJochState::Idle)
         throw WrongDAQStateException("Can change internal generator image only when detector in Idle state");
+
+    if (image_number >= experiment.GetInternalPacketGeneratorImages())
+        throw JFJochException(JFJochExceptionCategory::InputParameterInvalid,
+                              "Image for internal generator out of bounds");
 
     uint32_t cols, lines;
     auto v = ReadTIFFFromString16(s, cols, lines);

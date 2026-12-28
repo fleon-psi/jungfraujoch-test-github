@@ -4115,6 +4115,12 @@ paths:
               schema:
                 type: string
                 description: Exception error
+        "500":
+          description: Error within Jungfraujoch code - see output message.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/error_message'
   /config/internal_generator_image.tiff:
     put:
       summary: Load TIFF image for internal FPGA generator
@@ -4147,6 +4153,12 @@ paths:
               schema:
                 type: string
                 description: Exception error
+        "500":
+          description: Error within Jungfraujoch code - see output message.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/error_message'
   /config/select_detector:
     put:
       summary: Select detector
@@ -4633,6 +4645,9 @@ paths:
       description: |
         `measurement` is omitted unless the request carries a valid bearer token for a protected
         dataset (see `tokens` in `/start`).
+      security:
+        - {}
+        - bearerAuth: []
       responses:
         "200":
           description: Everything OK

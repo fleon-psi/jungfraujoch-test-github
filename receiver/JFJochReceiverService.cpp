@@ -411,13 +411,13 @@ JFJochReceiverService &JFJochReceiverService::MetadataSocketSettings(const ZMQMe
 ZMQPreviewSettings JFJochReceiverService::GetPreviewSocketSettings() const {
     if (zmq_preview_socket)
         return zmq_preview_socket->GetSettings();
-    return {};
+    return {.enabled = false};
 }
 
 ZMQMetadataSettings JFJochReceiverService::GetMetadataSocketSettings() const {
     if (zmq_metadata_socket)
         return zmq_metadata_socket->GetSettings();
-    return {};
+    return {.enabled = false};
 }
 
 void JFJochReceiverService::GetStartMessageFromBuffer(std::vector<uint8_t> &v) {

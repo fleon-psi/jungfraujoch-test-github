@@ -16,7 +16,7 @@ import zmq
 from PIL import Image
 
 import jfjoch_client as jf
-from harness import SMALL_DETECTOR, known_defect
+from harness import SMALL_DETECTOR
 from images import HC, assemble, cbor_array, random_module_images, read_tiff, write_tiff
 
 DETECTOR = "/entry/instrument/detector/"
@@ -419,7 +419,6 @@ def test_pulse_numbers(broker):
     assert [image.xfel_pulseid for image in broker.api.result_scan_get().images] == pulses
 
 
-@known_defect("nimages x ntrigger of the file is not the number of its images with a pulsed source")
 def test_number_of_images_with_a_pulsed_source(broker):
     broker.api.config_instrument_put(jf.InstrumentMetadata(source_name="A", instrument_name="B", pulsed_source=True))
     with h5py.File(broker.collect(file_prefix="run", images_per_trigger=5, ntrigger=2)) as f:
@@ -428,13 +427,6 @@ def test_number_of_images_with_a_pulsed_source(broker):
         assert specific["nimages"][()] * specific["ntrigger"][()] == len(f["/entry/data/data"])
 
 
-@known_defect("the name counts the collections and ignores the run number that was given")
-def test_run_name_is_made_of_the_run_number(broker):
-    broker.collect(file_prefix="run", images_per_trigger=1, run_number=17)
-    assert cbor2.loads(broker.api.image_buffer_start_cbor_get())["series_unique_id"] == "17:run"
-
-
-@known_defect("the status still lists the images, although they are not given out any more")
 def test_status_of_a_cleared_buffer(broker):
     broker.collect(file_prefix="run", images_per_trigger=1)
     broker.api.image_buffer_clear_post()

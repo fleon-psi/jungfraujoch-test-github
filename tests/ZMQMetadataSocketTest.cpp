@@ -113,7 +113,7 @@ TEST_CASE("ZMQMetadataSocket_Concurrent","[ZeroMQ]") {
 // Disabled socket: START and END are still published, no image is kept or sent
 TEST_CASE("ZMQMetadataSocket_Disabled","[ZeroMQ]") {
     ZMQMetadataSocket metadata_socket("tcp://0.0.0.0:*");
-    metadata_socket.Period(std::nullopt);
+    metadata_socket.ImportSettings({.enabled = false});
     ZMQSocket sub_socket(ZMQSocketType::Sub);
     sub_socket.Connect(metadata_socket.GetAddress());
     sub_socket.SubscribeAll();

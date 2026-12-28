@@ -32,7 +32,8 @@ TEST_CASE("PreviewCount_Zero", "") {
 }
 
 TEST_CASE("PreviewCount_Off", "") {
-    PreviewCounter counter({});
+    PreviewCounter counter(std::chrono::seconds(0));
+    counter.Enable(false);
 
     REQUIRE(!counter.GeneratePreview()); // never generate preview
     REQUIRE(!counter.GeneratePreview());

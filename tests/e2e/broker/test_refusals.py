@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from api_definition import JSON_REQUESTS, resolve
-from harness import known_defect
+from harness import Broker
 from images import write_tiff
 
 START = {"beam_x_pxl": 500, "beam_y_pxl": 520, "detector_distance_mm": 100, "incident_energy_keV": 12.4}
@@ -64,17 +64,9 @@ def test_values_outside_the_definition(shared_broker, method, path):
             bodies[f"{name} is a text"] = valid | {name: "text"}
         elif "type" in field:
             bodies[f"{name} is a number"] = valid | {name: 17}
-    assert not_refused(shared_broker, method, path, bodies) == [(name, 200) for name in KNOWN_DEFECTS.get(path, [])]
+    assert not_refused(shared_broker, method, path, bodies) == []
 
 
-# Accepted although the definition says otherwise. To be emptied: the test fails as soon as one is refused.
-KNOWN_DEFECTS = {
-    "/config/rugnux": ["a list", "a number", "null"],
-    "/config/roi": ["box is null", "box is a number", "azim is null", "azim is a number"],
-}
-
-
-@known_defect("answers 500 instead of 400")
 @pytest.mark.parametrize("path, name", [(path, name) for (_, path), schema in JSON_REQUESTS.items()
                                         for name, field in schema["properties"].items()
                                         if resolve(field).get("type") == "string" and "enum" in resolve(field)
@@ -87,7 +79,6 @@ def test_unknown_compression(shared_broker):
     assert not_refused(shared_broker, "POST", "/start", {"compression": START | {"compression": "gzip"}}) == []
 
 
-@known_defect("1.5 is accepted for an integer and cut to 1")
 def test_fraction_for_an_integer(shared_broker):
     assert not_refused(shared_broker, "PUT", "/config/bragg_integration", {"max_hkl": {"integration_model": "BoxSum", "max_hkl": 1.5}}) == []
 
@@ -122,11 +113,10 @@ def test_settings_that_would_stop_every_collection(shared_broker, path, change):
 
 
 @pytest.mark.parametrize("path, change", [
-    pytest.param(path, change, marks=known_defect(reason), id=name) for name, path, change, reason in [
-        ("box with its limits exchanged", "/config/roi", {"box": {"rois": [BOX | {"min_x_pxl": 9}]}}, "accepted"),
-        ("negative resolution", "/config/spot_finding", {"high_resolution_limit": -1}, "accepted"),
-        ("count time above the frame time", "/config/detector", {"count_time_us": 1500}, "accepted"),
-    ]])
+    pytest.param("/config/roi", {"box": {"rois": [BOX | {"min_x_pxl": 9}]}}, id="box with its limits exchanged"),
+    pytest.param("/config/spot_finding", {"high_resolution_limit": -1}, id="negative resolution"),
+    pytest.param("/config/detector", {"count_time_us": 1500}, id="count time above the frame time"),
+])
 def test_settings_that_make_no_sense(shared_broker, path, change):
     assert not_refused(shared_broker, "PUT", path, {"both": settings(shared_broker, path) | change}) == []
 
@@ -147,12 +137,10 @@ def test_start_that_makes_no_sense(shared_broker, change):
     assert not_refused(shared_broker, "POST", "/start", {"start": START | change}) == []
 
 
-@known_defect("answers 200 and fails later; the broker then needs a restart, see test_states.py")
 def test_file_name_with_a_zero_byte(broker):
     assert broker.raw("POST", "/start", START | {"file_prefix": "a\0b"}).status == 400
 
 
-@known_defect("answers 500, 'filesystem error: status: File name too long'")
 def test_file_name_that_is_too_long(shared_broker):
     assert shared_broker.raw("POST", "/start", START | {"file_prefix": "a" * 300}).status == 400
 
@@ -191,30 +179,21 @@ def test_file_name_that_is_too_long(shared_broker):
     ("POST", "/wait_till_done?timeout=-1", None, 400),
     ("POST", "/wait_till_done?timeout=3601", None, 400),
     ("POST", "/wait_until_running?timeout=-1", None, 400),
+    ("PUT", "/config/select_detector", {"id": 99}, 400),
+    ("PUT", "/config/user_mask.tiff", b"not a TIFF", 400),
+    ("PUT", "/config/internal_generator_image.tiff", b"not a TIFF", 400),
+    ("PUT", "/config/internal_generator_image.tiff?id=1", write_tiff(np.zeros((1024, 1024), np.uint16)), 400),
+    ("POST", "/wait_till_done?timeout=abc", None, 400),
+    ("PUT", "/config/internal_generator_image?id=abc", b"\0" * 2 * MIB, 400),
+    ("GET", "/preview/plot?type=azint&azint_unit=nonsense", None, 400),
+    ("GET", "/statistics/data_collection", None, 404),  # before the first one
 ])
 def test_other_requests(shared_broker, method, path, body, status):
     assert shared_broker.raw(method, path, body).status == status
     assert shared_broker.state() == "Idle"
 
 
-@known_defect("see the reason of each")
-@pytest.mark.parametrize("method, path, body, status", [
-    pytest.param(*request, id=reason) for *request, reason in [
-        ("PUT", "/config/select_detector", {"id": 99}, 400, "unknown detector answers 500"),
-        ("PUT", "/config/user_mask.tiff", b"not a TIFF", 400, "bad mask TIFF answers 500"),
-        ("PUT", "/config/internal_generator_image.tiff", b"not a TIFF", 400, "bad generator TIFF answers 500"),
-        ("PUT", "/config/internal_generator_image.tiff?id=1", write_tiff(np.zeros((1024, 1024), np.uint16)), 400,
-         "TIFF for an image the generator does not have is accepted"),
-        ("POST", "/wait_till_done?timeout=abc", None, 400, "timeout that is not a number is ignored"),
-        ("PUT", "/config/internal_generator_image?id=abc", b"\0" * 2 * MIB, 400, "image number that is not a number is taken as 0"),
-        ("GET", "/preview/plot?type=azint&azint_unit=nonsense", None, 400, "unknown unit is ignored"),
-        ("GET", "/statistics/data_collection", None, 404, "answers a collection of 0 images before the first one"),
-    ]])
-def test_other_requests_with_a_wrong_answer(shared_broker, method, path, body, status):
-    assert shared_broker.raw(method, path, body).status == status
-
-
-@known_defect("answers null; the definition says an array")
-def test_calibration_statistics_without_a_calibration(broker):
-    broker.api.deactivate_post()
+def test_calibration_statistics_without_a_calibration(tmp_path):
+    broker = Broker(tmp_path)
     assert broker.raw("GET", "/statistics/calibration").json() == []
+    broker.stop()

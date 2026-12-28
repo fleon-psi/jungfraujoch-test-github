@@ -82,7 +82,6 @@ class JFJochBrokerHttp {
     bool Authorized(const httplib::Request &req, httplib::Response &res) const;
     static std::optional<std::string> AuthorizationHeader(const httplib::Request &req);
 
-    HttpError handleParsingException(const std::exception &ex) const noexcept;
     HttpError handleOperationException(const std::exception &ex) const noexcept;
 
     void register_routes(httplib::Server &server);

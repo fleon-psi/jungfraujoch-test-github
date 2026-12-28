@@ -12,7 +12,7 @@ import pytest
 
 import jfjoch_client as jf
 from dectris import HEIGHT, WIDTH, Detector
-from harness import HOST, Broker, dataset, known_defect, wait_for
+from harness import HOST, Broker, dataset, wait_for
 from images import HC
 
 Y, X = np.mgrid[:HEIGHT, :WIDTH]
@@ -114,11 +114,10 @@ def test_images_and_their_analysis(broker, detector):
         assert raw.tolist() == plots[name]
 
 
-@known_defect("the setting is ignored for a DECTRIS detector: the spots are searched and saved")
 def test_without_spot_finding(broker, detector):
     broker.initialize()
     collect(broker, detector, images_with_spots(2), spot_finding=False)
-    assert [image.spots for image in broker.api.result_scan_get().images] == [0, 0]
+    assert [image.spots for image in broker.api.result_scan_get().images] == [None, None]
 
 
 def test_dark_images_give_the_mask(broker, detector):

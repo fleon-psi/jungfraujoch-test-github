@@ -59,9 +59,9 @@ TEST_CASE("JFJochBrokerHttp_BearerTokens", "[broker]") {
 
     REQUIRE(client.Post("/initialize")->status == 200);
 
-    // Nothing started yet: open, whatever the header says.
-    REQUIRE(client.Get("/statistics/data_collection")->status == 200);
-    REQUIRE(client.Get("/statistics/data_collection", wrong)->status == 200);
+    // Nothing started yet: open, whatever the header says, but there is nothing to give out.
+    REQUIRE(client.Get("/statistics/data_collection")->status == 404);
+    REQUIRE(client.Get("/statistics/data_collection", wrong)->status == 404);
     REQUIRE(client.Get("/statistics")->status == 200);
 
     start({{"tokens", {"secret-1", "secret-2"}}});

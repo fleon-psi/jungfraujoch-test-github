@@ -13,7 +13,7 @@ class ZMQPreviewSocket {
     PreviewCounter counter;
 public:
     explicit ZMQPreviewSocket(const std::string &addr, const std::optional<int32_t> &watermark = {});
-    ZMQPreviewSocket& Period(const std::optional<std::chrono::microseconds> &period);
+    ZMQPreviewSocket& Period(std::chrono::microseconds period);
     void SendImage(const uint8_t *image_data, size_t image_size);
     void StartDataCollection(const StartMessage& message);
     void EndDataCollection(const EndMessage& message);

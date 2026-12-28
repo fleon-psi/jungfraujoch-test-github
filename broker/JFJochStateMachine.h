@@ -98,6 +98,7 @@ class JFJochStateMachine {
     std::condition_variable c;
     std::atomic<JFJochState> state = JFJochState::Inactive; // state should not be set directly, but through SetState function
     std::atomic<bool> cancel_sequence = false;
+    std::atomic<bool> data_collection_started = false; // since the broker is running
     std::unique_ptr<JFCalibration> calibration;
     PixelMask pixel_mask;
     int64_t current_detector_setup; // Lock only on change

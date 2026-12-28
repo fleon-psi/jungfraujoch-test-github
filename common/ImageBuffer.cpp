@@ -373,7 +373,7 @@ ImageBufferStatus ImageBuffer::GetStatus() const {
         ret.current_counter = counter;
 
         for (int i = 0; i < slot_count; i++) {
-            if (v[i].image_number >= 0) {
+            if (!disable_requests && v[i].image_number >= 0) { // only what GetImage() gives out
                 if (ret.max_image_number < v[i].image_number)
                     ret.max_image_number = v[i].image_number;
                 if (ret.min_image_number > v[i].image_number)

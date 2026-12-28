@@ -726,7 +726,8 @@ void DiffractionExperiment::FillMessage(StartMessage &message) const {
     // signed ones reserve INTx_MIN as the marker (GetUnderflow), so the lowest valid is one above.
     message.underload_value = IsPixelSigned() ? GetUnderflow() + 1 : 0;
     message.indexing_algorithm = GetIndexingAlgorithm();
-    message.images_per_trigger = dataset.GetImageNumPerTrigger();
+    // An image of a pulsed source is made of one trigger, or of several if summed
+    message.images_per_trigger = IsPulsedSource() ? 1 : dataset.GetImageNumPerTrigger();
 
     if (GetDetectorType() == DetectorType::JUNGFRAU) {
         message.storage_cell_number = GetStorageCellNumber();
@@ -1422,7 +1423,7 @@ DiffractionExperiment &DiffractionExperiment::ImportDetectorSettings(const Detec
         } else {
             // explicit count time
             check_max("Count time [ns]", input.GetCountTime().value().count(),
-                MAX_COUNT_TIME_JUNGFRAU.count());
+                std::min<int64_t>(MAX_COUNT_TIME_JUNGFRAU.count(), input.GetFrameTime().count()));
         }
 
         if ((input.GetTiming() == DetectorTiming::Burst) ||

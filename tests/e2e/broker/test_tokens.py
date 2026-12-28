@@ -5,9 +5,9 @@
 import pytest
 
 from api_definition import OPERATIONS
-from harness import dataset, known_defect
+from harness import dataset
 
-PROTECTED = [path for (method, path), operation in OPERATIONS.items() if {"bearerAuth": []} in operation.get("security", [])]
+PROTECTED = [path for (method, path), operation in OPERATIONS.items() if operation.get("security") == [{"bearerAuth": []}]]
 PARAMETERS = {"/preview/plot": "?type=bkg_estimate", "/preview/plot.bin": "?type=image_collection_efficiency"}
 WITHOUT_ANALYSIS = ["/rugnux/model.cif", "/rugnux/map.ccp4"]  # no live analysis, so nothing to give out
 OPEN = ["/status", "/statistics", "/image_buffer/status", "/config/detector", "/config/rugnux", "/version"]
@@ -45,7 +45,6 @@ def test_protected_operations(protected):
     assert with_token["measurement"]["file_prefix"] == "secret-run"
 
 
-@known_defect("the definition of /statistics does not mention the token, so the generated clients do not send it")
 def test_generated_client_gets_the_whole_statistics(protected):
     assert protected.client("one").statistics_get().measurement
 

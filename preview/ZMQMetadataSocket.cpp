@@ -43,7 +43,7 @@ void ZMQMetadataSocket::Send(const MetadataMessage &batch) {
 
 void ZMQMetadataSocket::AddDataMessage(const DataMessage &msg) {
     // Disabled: nothing is kept
-    if (!counter.GetPeriod())
+    if (!counter.IsEnabled())
         return;
 
     // Spots, reflections and the image are not part of the metadata message
@@ -92,20 +92,21 @@ void ZMQMetadataSocket::EndDataCollection(const EndMessage &message) {
     socket.Send(buffer.data(), serializer.GetBufferSize(), true);
 }
 
-ZMQMetadataSocket &ZMQMetadataSocket::Period(const std::optional<std::chrono::microseconds> &period) {
+ZMQMetadataSocket &ZMQMetadataSocket::Period(std::chrono::microseconds period) {
     counter.Period(period);
     return *this;
 }
 
 ZMQMetadataSocket& ZMQMetadataSocket::ImportSettings(const ZMQMetadataSettings &settings) {
     std::unique_lock ul(m);
-    Period(settings.period);
+    counter.Period(settings.period).Enable(settings.enabled);
     return *this;
 }
 
 ZMQMetadataSettings ZMQMetadataSocket::GetSettings() {
     std::unique_lock ul(m);
     return ZMQMetadataSettings{
+        .enabled = counter.IsEnabled(),
         .period = counter.GetPeriod(),
         .address = socket.GetEndpointName()
     };

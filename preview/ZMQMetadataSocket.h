@@ -12,7 +12,8 @@
 #include "../common/ZMQWrappers.h"
 
 struct ZMQMetadataSettings {
-    std::optional<std::chrono::microseconds> period;
+    bool enabled = true;
+    std::chrono::microseconds period = std::chrono::seconds(1);
     std::string address;
 };
 
@@ -32,7 +33,7 @@ class ZMQMetadataSocket {
 public:
     explicit ZMQMetadataSocket(const std::string &addr);
 
-    ZMQMetadataSocket& Period(const std::optional<std::chrono::microseconds> &period);
+    ZMQMetadataSocket& Period(std::chrono::microseconds period);
     ZMQMetadataSocket& ImportSettings(const ZMQMetadataSettings &settings);
 
     void StartDataCollection(const StartMessage &message);

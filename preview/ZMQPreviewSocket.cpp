@@ -16,7 +16,7 @@ ZMQPreviewSocket::ZMQPreviewSocket(const std::string &addr, const std::optional<
     socket.Bind(addr);
 }
 
-ZMQPreviewSocket &ZMQPreviewSocket::Period(const std::optional<std::chrono::microseconds> &period) {
+ZMQPreviewSocket &ZMQPreviewSocket::Period(std::chrono::microseconds period) {
     counter.Period(period);
     return *this;
 }
@@ -47,12 +47,13 @@ std::string ZMQPreviewSocket::GetAddress() {
 
 ZMQPreviewSettings ZMQPreviewSocket::GetSettings() {
     return {
+        .enabled = counter.IsEnabled(),
         .period = counter.GetPeriod(),
         .address = socket.GetEndpointName()
     };
 }
 
 ZMQPreviewSocket &ZMQPreviewSocket::ImportSettings(const ZMQPreviewSettings &settings) {
-    Period(settings.period);
+    counter.Period(settings.period).Enable(settings.enabled);
     return *this;
 }

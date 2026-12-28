@@ -5,6 +5,7 @@
 #include "JFJochBrokerHttp.h"
 #include "../receiver/RugnuxStructure.h"
 
+#include <algorithm>
 #include <set>
 
 #include <cstring>
@@ -53,9 +54,25 @@ namespace {
         if (!req.has_param(name))
             return std::nullopt;
         T v{};
-        if (fromStringValue(req.get_param_value(name), v))
-            return v;
-        return std::nullopt;
+        if (!fromStringValue(req.get_param_value(name), v))
+            throw JFJochException(JFJochExceptionCategory::InputParameterInvalid,
+                                  std::string("Wrong value of ") + name);
+        return v;
+    }
+
+    // The generated classes cut a fraction to an integer, and ignore a value that is not an object where they expect
+    // one. Both show in a comparison of the request with what was read from it.
+    void CheckRead(const nlohmann::json &sent, const nlohmann::json &read, const std::string &name) {
+        if (std::strcmp(sent.type_name(), read.type_name()) != 0 || (read.is_number_integer() && sent != read))
+            throw JFJochException(JFJochExceptionCategory::InputParameterInvalid, "Wrong value of " + name);
+        if (sent.is_object()) {
+            for (const auto &[key, value]: sent.items())
+                if (read.contains(key))
+                    CheckRead(value, read[key], key);
+        } else if (sent.is_array()) {
+            for (size_t i = 0; i < std::min(sent.size(), read.size()); i++)
+                CheckRead(sent[i], read[i], name);
+        }
     }
 
     std::optional<std::string> parse_query_string(const httplib::Request &req, const char *name) {
@@ -115,18 +132,6 @@ JFJochServices &JFJochBrokerHttp::Services() {
 JFJochBrokerHttp &JFJochBrokerHttp::FrontendDirectory(const std::string &directory) {
     frontend_directory = directory;
     return *this;
-}
-
-JFJochBrokerHttp::HttpError JFJochBrokerHttp::handleParsingException(const std::exception &ex) const noexcept {
-    try {
-        throw;
-    } catch (const nlohmann::detail::exception &e) {
-        return {400, e.what(), "text/plain"};
-    } catch (const org::openapitools::server::helpers::ValidationException &e) {
-        return {400, e.what(), "text/plain"};
-    } catch (const std::exception &e) {
-        return {500, error_message_json(e.what(), "Other"), "application/json"};
-    }
 }
 
 JFJochBrokerHttp::HttpError JFJochBrokerHttp::handleOperationException(const std::exception &ex) const noexcept {
@@ -232,11 +237,13 @@ void JFJochBrokerHttp::register_routes(httplib::Server &server) {
             using Model = decltype(model_tag);
             Model v;
             try {
-                nlohmann::json::parse(req.body).get_to(v);
+                const auto body = nlohmann::json::parse(req.body);
+                body.get_to(v);
                 v.validate();
+                CheckRead(body, v, "the request");
             } catch (const std::exception &e) {
                 // Malformed or invalid request body.
-                send_error(res, handleParsingException(e));
+                send_error(res, {400, e.what(), "text/plain"});
                 return;
             }
             try {
@@ -607,7 +614,7 @@ void JFJochBrokerHttp::config_spot_finding_put(const Spot_finding_settings &spot
 }
 
 void JFJochBrokerHttp::statistics_calibration_get(httplib::Response &response) {
-    nlohmann::json j;
+    nlohmann::json j = nlohmann::json::array();
     for (const auto &d: Convert(state_machine.GetCalibrationStatistics()))
         j.push_back(d);
     logger.Info("Calibration statistics: {}", j.dump());
@@ -654,7 +661,7 @@ void JFJochBrokerHttp::config_image_format_raw_post(httplib::Response &response)
 }
 
 void JFJochBrokerHttp::fpga_status_get(httplib::Response &response) {
-    nlohmann::json j;
+    nlohmann::json j = nlohmann::json::array();
     for (const auto &d: Convert(state_machine.GetDeviceStatus()))
         j.push_back(d);
     response.set_content(j.dump(), "application/json");
@@ -1124,6 +1131,11 @@ void JFJochBrokerHttp::preview_plot_get(const std::optional<std::string> &type,
             unit = PlotAzintUnit::d_A;
         else if (azintUnit == "two_theta_deg")
             unit = PlotAzintUnit::TwoTheta_deg;
+        else {
+            response.status = 400;
+            response.set_content("Unknown unit " + azintUnit.value(), "text/plain");
+            return;
+        }
     }
 
     PlotRequest req{

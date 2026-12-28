@@ -11,7 +11,7 @@ import h5py
 import pytest
 
 import harness
-from harness import dataset, known_defect
+from harness import dataset
 from images import random_module_images
 
 LONG = 1_000_000  # images: far more than are taken before the test cancels

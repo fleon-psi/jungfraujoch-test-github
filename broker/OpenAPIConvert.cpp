@@ -22,6 +22,8 @@ SpotFindingSettings Convert(const org::openapitools::server::model::Spot_finding
     // Both limits are optional and unset means "no limit at that end". A value of 0 has meant the same
     // thing since rc.161 and clients still send it that way, so fold it into the unset case here - the
     // analysis code then has exactly one spelling for "no limit" and no zero to special-case.
+    if (input.getHighResolutionLimit() < 0 || input.getLowResolutionLimit() < 0)
+        throw JFJochException(JFJochExceptionCategory::InputParameterBelowMin, "Resolution limit cannot be negative");
     if (input.highResolutionLimitIsSet() && input.getHighResolutionLimit() > 0)
         ret.high_resolution_limit = input.getHighResolutionLimit();
     if (input.lowResolutionLimitIsSet() && input.getLowResolutionLimit() > 0)
@@ -489,8 +491,12 @@ org::openapitools::server::model::Azim_int_settings Convert(const AzimuthalInteg
 
 ROIDefinition Convert(const org::openapitools::server::model::Roi_definitions& input) {
     ROIDefinition output{};
-    for (const auto &i: input.getBox().getRois())
+    for (const auto &i: input.getBox().getRois()) {
+        if (i.getMaxXPxl() < i.getMinXPxl() || i.getMaxYPxl() < i.getMinYPxl())
+            throw JFJochException(JFJochExceptionCategory::InputParameterInvalid,
+                                  "Upper bound of ROI " + i.getName() + " is below its lower bound");
         output.boxes.emplace_back(ROIBox(i.getName(), i.getMinXPxl(), i.getMaxXPxl(), i.getMinYPxl(), i.getMaxYPxl()));
+    }
     for (const auto &i: input.getCircle().getRois())
         output.circles.emplace_back(ROICircle(i.getName(), i.getCenterXPxl(), i.getCenterYPxl(), i.getRadiusPxl()));
     for (const auto &i: input.getAzim().getRois()) {
@@ -792,38 +798,32 @@ std::vector<org::openapitools::server::model::Fpga_status_inner> Convert(const s
 
 ZMQPreviewSettings Convert(const org::openapitools::server::model::Zeromq_preview_settings &input) {
     ZMQPreviewSettings ret;
-    if (input.isEnabled())
-        ret.period = std::chrono::milliseconds(input.getPeriodMs());
-    else
-        ret.period = {};
+    ret.enabled = input.isEnabled();
+    ret.period = std::chrono::milliseconds(input.getPeriodMs());
     ret.address = "";
     return ret;
 }
 
 ZMQMetadataSettings Convert(const org::openapitools::server::model::Zeromq_metadata_settings &input) {
     ZMQMetadataSettings ret;
-    if (input.isEnabled())
-        ret.period = std::chrono::milliseconds(input.getPeriodMs());
-    else
-        ret.period = {};
+    ret.enabled = input.isEnabled();
+    ret.period = std::chrono::milliseconds(input.getPeriodMs());
     ret.address = "";
     return ret;
 }
 
 org::openapitools::server::model::Zeromq_preview_settings Convert(const ZMQPreviewSettings &settings) {
     org::openapitools::server::model::Zeromq_preview_settings ret;
-    ret.setEnabled(settings.period.has_value());
-    if (settings.period.has_value())
-        ret.setPeriodMs(std::chrono::round<std::chrono::milliseconds>(settings.period.value()).count());
+    ret.setEnabled(settings.enabled);
+    ret.setPeriodMs(std::chrono::round<std::chrono::milliseconds>(settings.period).count());
     ret.setSocketAddress(settings.address);
     return ret;
 }
 
 org::openapitools::server::model::Zeromq_metadata_settings Convert(const ZMQMetadataSettings &settings) {
     org::openapitools::server::model::Zeromq_metadata_settings ret;
-    ret.setEnabled(settings.period.has_value());
-    if (settings.period.has_value())
-        ret.setPeriodMs(std::chrono::round<std::chrono::milliseconds>(settings.period.value()).count());
+    ret.setEnabled(settings.enabled);
+    ret.setPeriodMs(std::chrono::round<std::chrono::milliseconds>(settings.period).count());
     ret.setSocketAddress(settings.address);
     return ret;
 }

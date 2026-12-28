@@ -107,6 +107,7 @@ void JFJochReceiverLite::OnImage(uint32_t id, DataMessage &data_msg, std::chrono
         // Indexing only: integration is rugnux's (live or offline), not the Lite receiver's.
         SpotFindingSettings settings = GetSpotFindingSettings();
         settings.quick_integration = false;
+        settings.enable = settings.enable && experiment.IsSpotFindingEnabled();
         analysis[id]->AnalyzeStreamImage(data_msg, profile, settings);
     }
 

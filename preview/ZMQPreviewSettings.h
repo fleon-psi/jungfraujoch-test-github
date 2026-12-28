@@ -7,7 +7,8 @@
 #include <chrono>
 
 struct ZMQPreviewSettings {
-    std::optional<std::chrono::microseconds> period;
+    bool enabled = true;
+    std::chrono::microseconds period = std::chrono::seconds(1);
     std::string address;
 };
 

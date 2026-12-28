@@ -107,7 +107,7 @@ void WriteTIFFToFile(const std::string &filename, const CompressedImage& image) 
 
 CompressedImage ReadTIFF(const std::string &s, std::vector<uint8_t> &buffer) {
     if (s.empty())
-        throw JFJochException(JFJochExceptionCategory::TIFFGeneratorError, "No TIFF file provided");
+        throw JFJochException(JFJochExceptionCategory::InputParameterInvalid, "No TIFF file provided");
     uint32_t rows_per_string = 0;
 
     uint16_t elem_size = 0;
@@ -118,7 +118,7 @@ CompressedImage ReadTIFF(const std::string &s, std::vector<uint8_t> &buffer) {
     std::istringstream input_TIFF_stream(s);
     TIFF* tiff = TIFFStreamOpen("MemTIFF", &input_TIFF_stream);
     if (tiff == nullptr)
-        throw JFJochException(JFJochExceptionCategory::TIFFGeneratorError,"Not a proper TIFF file");
+        throw JFJochException(JFJochExceptionCategory::InputParameterInvalid,"Not a proper TIFF file");
 
     TIFFGetField(tiff, TIFFTAG_IMAGEWIDTH, &cols);  // get the width of the image
     TIFFGetField(tiff, TIFFTAG_IMAGELENGTH, &lines);    // get the height of the image
@@ -127,26 +127,26 @@ CompressedImage ReadTIFF(const std::string &s, std::vector<uint8_t> &buffer) {
     TIFFGetField(tiff, TIFFTAG_SAMPLEFORMAT, &format);
 
     if (elem_size % 8 != 0)
-        throw JFJochException(JFJochExceptionCategory::TIFFGeneratorError, "Only byte-aligned TIFF samples are supported");
+        throw JFJochException(JFJochExceptionCategory::InputParameterInvalid, "Only byte-aligned TIFF samples are supported");
 
     const size_t elem_size_bytes = elem_size / 8;
     if (cols == 0 || lines == 0 || elem_size_bytes == 0)
-        throw JFJochException(JFJochExceptionCategory::TIFFGeneratorError,"Size wrong");
+        throw JFJochException(JFJochExceptionCategory::InputParameterInvalid,"Size wrong");
 
     const size_t scanline_bytes = static_cast<size_t>(cols) * elem_size_bytes;
     if (scanline_bytes != TIFFScanlineSize(tiff))
-        throw JFJochException(JFJochExceptionCategory::TIFFGeneratorError, "TIFFScanlineSize mismatch");
+        throw JFJochException(JFJochExceptionCategory::InputParameterInvalid, "TIFFScanlineSize mismatch");
 
     // Guard the buffer size against overflow: a huge IMAGELENGTH could otherwise wrap
     // scanline_bytes * lines to a small value, undersizing the buffer that TIFFReadScanline writes into.
     if (lines > SIZE_MAX / scanline_bytes)
-        throw JFJochException(JFJochExceptionCategory::TIFFGeneratorError, "TIFF image too large");
+        throw JFJochException(JFJochExceptionCategory::InputParameterInvalid, "TIFF image too large");
 
     buffer.resize(scanline_bytes * lines);
 
     for (uint32_t i = 0; i < lines; i++) {
         if (TIFFReadScanline(tiff, buffer.data() + static_cast<size_t>(i) * scanline_bytes, i, 0) < 0)
-            throw JFJochException(JFJochExceptionCategory::TIFFGeneratorError, "TIFFReadScanline error");
+            throw JFJochException(JFJochExceptionCategory::InputParameterInvalid, "TIFFReadScanline error");
     }
 
     TIFFClose(tiff);
@@ -160,7 +160,7 @@ std::vector<uint16_t> ReadTIFFFromString16(const std::string &s, uint32_t &cols,
     CompressedImage image = ReadTIFF(s, buffer);
 
     if (image.GetByteDepth() != sizeof(uint16_t) || image.GetNumChannels() != 1)
-        throw JFJochException(JFJochExceptionCategory::TIFFGeneratorError, "Only 16-bit format supported");
+        throw JFJochException(JFJochExceptionCategory::InputParameterInvalid, "Only 16-bit format supported");
 
     cols = image.GetWidth();
     lines = image.GetHeight();

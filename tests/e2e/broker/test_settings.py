@@ -8,7 +8,7 @@ import json
 import jfjoch_client as jf
 import pytest
 
-from harness import HOST, SMALL_DETECTOR, SOURCE, known_defect
+from harness import HOST, SMALL_DETECTOR, SOURCE
 
 # Values that differ from the configuration of harness.py; the fractions are exact in 32 bits, so they return unchanged.
 CHANGES = [
@@ -76,7 +76,6 @@ def test_changed_settings_are_read_back(shared_broker, group, change, unchanged)
         shared_broker.initialize()
 
 
-@known_defect("a stream that is switched off answers the default period, not the one it was given")
 def test_period_of_a_disabled_stream_is_kept(broker):
     broker.api.config_zeromq_preview_put(jf.ZeromqPreviewSettings(enabled=False, period_ms=100))
     assert broker.api.config_zeromq_preview_get().period_ms == 100

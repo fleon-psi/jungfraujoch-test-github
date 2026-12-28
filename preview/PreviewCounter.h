@@ -6,15 +6,17 @@
 #include <cstdint>
 #include <mutex>
 #include <chrono>
-#include <optional>
 
 class PreviewCounter {
     mutable std::mutex m;
-    std::optional<std::chrono::microseconds> period;
+    bool enabled = true;
+    std::chrono::microseconds period;
     std::chrono::time_point<std::chrono::system_clock> last_preview;
 public:
-    PreviewCounter(const std::optional<std::chrono::microseconds> &period);
-    PreviewCounter& Period(const std::optional<std::chrono::microseconds> &period);
+    explicit PreviewCounter(std::chrono::microseconds period);
+    PreviewCounter& Enable(bool input);
+    PreviewCounter& Period(std::chrono::microseconds period);
     bool GeneratePreview();
-    std::optional<std::chrono::microseconds> GetPeriod() const;
+    bool IsEnabled() const;
+    std::chrono::microseconds GetPeriod() const;
 };
