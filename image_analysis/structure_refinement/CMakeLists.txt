@@ -7,6 +7,7 @@ ADD_LIBRARY(JFJochStructureRefinement STATIC
         ModelScaling.cpp ModelScaling.h
         MolecularReplacement.cpp MolecularReplacement.h
         $<$<BOOL:${JFJOCH_CUDA_AVAILABLE}>:MolecularReplacementGPU.cu> MolecularReplacementGPU.h
+        ModelSetting.cpp ModelSetting.h
         ModelValidation.cpp ModelValidation.h
         PortableRandom.h
         RugnuxModel.h

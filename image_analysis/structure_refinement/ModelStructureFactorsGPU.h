@@ -70,8 +70,8 @@ public:
     // Reserves the device memory. Throws JFJochException on a CUDA failure.
     void Reserve();
 
-    // F_calc and F_mask of `model` - the model this was made for, its atoms anywhere - as model validation's
-    // compute_model_factors() makes them: prepare_asu_data(d_min, blur) of the density and
+    // F_calc and F_mask of `model` - the model this was made for, its atoms anywhere - as ModelFitter of
+    // ModelValidation.cpp makes them on the CPU: prepare_asu_data(d_min, blur) of the density and
     // prepare_asu_data(d_min) of the mask. Throws JFJochException on a CUDA failure. Safe to call from
     // several threads; they take turns.
     void Compute(const gemmi::Model &model, gemmi::AsuData<std::complex<float>> &fcalc,
