@@ -129,7 +129,8 @@ quality). Open-arm space groups are scored on the data's own determination, not 
 - Judge a change against a **persisted baseline run** (site config `baseline`) with `compare`, never
   against numbers remembered from an earlier session.
 - `battery.py e2e` is the end-to-end test CI runs on every push: one public set through the whole program,
-  every result held to a value in `tools/battery/e2e.json`. When a change is meant to move results, run
+  every result held to a value in `tools/battery/e2e.json`; `--set full` does the same for all images of that set
+  with the commands of the documentation (`e2e_full.json`). When a change is meant to move results, run
   `battery.py e2e-bless RUN` and commit the diff with it; the `right` limits and tolerances are set by hand.
 - The private arm's names, paths and values never enter the repository or a public report.
 - **The held-out battery** (`docs/HELDOUT_TEST_DATA.md`) is kept apart from development by design:

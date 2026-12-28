@@ -28,6 +28,7 @@ TEST_CASE("JFJochReceiverLite", "[JFJochReceiver]") {
             .FilePrefix("crystal_test_lite").JungfrauConvPhotonCnt(false).PixelSigned(true).SetFileWriterFormat(
                     FileWriterFormat::NXmxVDS).OverwriteExistingFiles(true)
             .DetectorDistance_mm(75).BeamY_pxl(1136).BeamX_pxl(1090).IncidentEnergy_keV(12.4)
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFBIDX)
             .SetUnitCell(UnitCell{.a = 36.9, .b = 78.95, .c = 78.95, .alpha =90, .beta = 90, .gamma = 90});
     PixelMask pixel_mask(experiment);
 
@@ -146,6 +147,7 @@ TEST_CASE("JFJochReceiverLite_Cancel", "[JFJochReceiver]") {
             .FilePrefix("crystal_test_lite").JungfrauConvPhotonCnt(false).PixelSigned(true).SetFileWriterFormat(
                     FileWriterFormat::NXmxVDS).OverwriteExistingFiles(true)
             .DetectorDistance_mm(75).BeamY_pxl(1136).BeamX_pxl(1090).IncidentEnergy_keV(12.4)
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFBIDX)
             .SetUnitCell(UnitCell{.a = 36.9, .b = 78.95, .c = 78.95, .alpha =90, .beta = 90, .gamma = 90});
     PixelMask pixel_mask(experiment);
 

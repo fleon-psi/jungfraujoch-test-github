@@ -67,6 +67,7 @@ namespace {
         // As JFJochReceiverLite's test: the frames are signed int16, and the stream's start message says so.
         x.ImagesPerTrigger(images).NumTriggers(1).ImagesPerFile(2).FilePrefix("rugnux_stills").JungfrauConvPhotonCnt(false)
                 .PixelSigned(true).DetectorDistance_mm(75).BeamY_pxl(1136).BeamX_pxl(1090).IncidentEnergy_keV(12.4)
+                .IndexingAlgorithm(IndexingAlgorithmEnum::FFBIDX)
                 .SetUnitCell(UnitCell{.a = 36.9, .b = 78.95, .c = 78.95, .alpha = 90, .beta = 90, .gamma = 90});
         return x;
     }

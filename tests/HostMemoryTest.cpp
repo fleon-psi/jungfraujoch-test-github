@@ -48,6 +48,7 @@ TEST_CASE("HostMemory_CgroupLimit", "[HostMemory]") {
 
 TEST_CASE("HostWorkerPool_BoundsWorkersByBytes", "[HostMemory]") {
     HostWorkerPool &pool = HostWorkerPool::Instance();
+    pool.SetBudget(0);   // process-wide: a run of a test before this one may have left a smaller one
     for (const auto &[size, bytes, at_most] : std::vector<std::tuple<size_t, size_t, int>>{
              {100, 40, 2}, {100, 100, 1}, {100, 1000, 1}, {1000, 10, 8}}) {
         CAPTURE(size, bytes);

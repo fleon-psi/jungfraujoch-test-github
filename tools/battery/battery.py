@@ -32,9 +32,10 @@ Usage (README.md in this directory is the full guide):
                                                   myob_x10sa and cytc_x10sa from AlphaFold DB models, and 4nwv.
                                                   All placed by molecular replacement; checks each answer and
                                                   prints wall and step times; exit 1 if one is wrong
-  battery.py e2e --rugnux BIN [--steps rot,mr] [--extra=--no-gpu]
+  battery.py e2e --rugnux BIN [--set full] [--steps rot,mr] [--extra=--no-gpu]
                                                   the end-to-end test: one set (9zlo) through the whole
-                                                  program, every result held to a value of e2e.json
+                                                  program, every result held to a value of e2e.json; full:
+                                                  all its images as a user runs them (e2e_full.json)
   battery.py e2e-check RUN | e2e-parity RUN_CPU RUN_GPU | e2e-bless RUN
                                                   a finished run against today's e2e.json; two runs of one
                                                   build file by file; accept a run's values
@@ -589,7 +590,7 @@ def run_one(run_dir, binary, e, opts):
 def run_e2e_step(run_dir, binary, e, opts):
     """One step of the end-to-end test (e2e.json): the set's images, or the file an earlier step left. Its
     row carries the battery's own verdict; the step's own limits are checked once all steps have run."""
-    step = e2e.load()["steps"][e["e2e"]]
+    step = e2e.load(opts["e2e_set"])["steps"][e["e2e"]]
     wd = os.path.join(run_dir, "work", e["arm"], e["id"])
     os.makedirs(wd)
     model = os.path.join(HERE, step["model"]) if step.get("model") else None
@@ -787,7 +788,7 @@ def run_sets(site, sets, arms, binary_src, build_dir, label, opts, subset, basel
             run_nullmodel(run_dir, binary, site, opts)
         if opts.get("e2e"):
             checks = e2e.check_run(run_dir, results)
-            if opts["e2e"] == "all":
+            if opts["e2e"] == "all" and "cli" in e2e.load(opts["e2e_set"]):
                 checks["cli"] = e2e.run_cli(binary, run_dir, sets[0]["input_path"], opts["extra_args"],
                                             opts["timeout"])
             write_json(os.path.join(run_dir, e2e.RESULTS), checks)
@@ -918,15 +919,16 @@ def cmd_timing(a, site):
 def cmd_e2e(a, site):
     """The end-to-end test (e2e.json): its steps in one run directory, then every limit; exits 1 when one
     does not hold."""
-    man = e2e.load()
+    man = e2e.load(a.set)
     base = select(site, [man["arm"]], man["set"], None)[0]
     extra = a.extra.split()
     names = a.steps.split(",") if a.steps else None
     sets = e2e.rows(man, base, names, gpu="--no-gpu" not in extra)
     opts = {"threads": a.threads, "timeout": a.timeout, "model_check": False, "pdb_cache": None, "cod_cache": None,
             "shelxl": None, "gpulock": None, "extra_args": extra, "runs_root": a.runs_root or site["runs_root"],
-            "nullmodel": False, "e2e": "steps" if names else "all"}
-    run_dir = run_sets(site, sets, [man["arm"]], a.rugnux, a.build_dir, a.label or "e2e", opts, "end-to-end test", None)
+            "nullmodel": False, "e2e": "steps" if names else "all", "e2e_set": a.set}
+    label = a.label or os.path.basename(e2e.file_of(a.set, ""))
+    run_dir = run_sets(site, sets, [man["arm"]], a.rugnux, a.build_dir, label, opts, "end-to-end test", None)
     finish_e2e(json.load(open(os.path.join(run_dir, e2e.RESULTS))))
 
 
@@ -1374,7 +1376,10 @@ def main():
     ee.add_argument("--threads", type=int, default=0, help="-N for rugnux (default: its own choice)")
     ee.add_argument("--timeout", type=int, default=3600, help="per rugnux run, in s")
     ee.add_argument("--extra", default="", help="extra rugnux arguments, applied to every step (--extra=--no-gpu)")
-    ee.add_argument("--steps", help="comma-separated steps of e2e.json (default: all this device is fast enough for)")
+    ee.add_argument("--set", default=e2e.SETS[0], choices=e2e.SETS,
+                    help="800: the first 800 images and everything the program does (e2e.json, the default); full: all "
+                         "3600 images with the commands of the documentation (e2e_full.json)")
+    ee.add_argument("--steps", help="comma-separated steps of the set (default: all this device is fast enough for)")
     ee.add_argument("--runs-root")
     ec = sub.add_parser("e2e-check", help="hold a finished end-to-end run to today's e2e.json again")
     ec.add_argument("run")

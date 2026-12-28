@@ -504,15 +504,20 @@ and decides P 32 2 1.
 
 `battery.py e2e` runs one open-arm set, 9zlo (first 800 images, 80 deg), through the whole program and
 holds every result to a stated value. CI runs it on every push. It is made to fail: a run that merely
-finishes proves nothing.
+finishes proves nothing. `--set full` is a second test: all 3600 images of 9zlo, the example the
+documentation gives to users, with its commands ([below](#all-3600-images-the-example-for-users)).
 
 ```
-tools/battery/e2e_fetch.sh DATA/9zlo                           # 2.4 GB from Zenodo, checked against e2e_data.md5
-$B e2e --rugnux $R [--extra=--no-gpu] [--steps rot,mr] [--threads N] [--label L]
+tools/battery/e2e_fetch.sh DATA/9zlo                           # 10.8 GB from Zenodo, checked against e2e_data.md5
+tools/battery/e2e_fetch.sh DATA/9zlo ASP0887_09_0114_{master,data_00000{1..4}}.h5      # 2.4 GB: the first 800 images
+$B e2e --rugnux $R [--set full] [--extra=--no-gpu] [--steps rot,mr] [--threads N] [--label L]
 $B e2e-check RUN                     # a finished run against today's e2e.json
 $B e2e-parity RUN_CPU RUN_GPU        # two runs of one build, file by file
 $B e2e-bless RUN                     # accept the run's values: rewrites e2e.json and e2e_reference.txt
 ```
+
+The last three know from the run which set it is, and take or rewrite `e2e_full.json` and
+`e2e_full_reference.txt` for the full one.
 
 Each command exits with 1 when a check does not hold. The run is an ordinary run directory; the checks are
 in its `e2e_results.json` and `report.md`. The site config needs `runs_root` and the open arm's
@@ -561,6 +566,36 @@ run. On a shared machine read it first: the other failures may follow from it.
 **Trying the test itself.** `--extra` plants a fault. Each of these must fail: `--extra="--beam-x 2107.5"`,
 `"--detector-distance 252"`, `"--wavelength 0.96"`, `"-S P21212"`, `"--integrator boxsum"`, `"-e 780"` (all
 with `--steps rot`).
+
+#### All 3600 images: the example for users
+
+`--set full` runs the commands `README.md`, `docs/RUGNUX.md` and `docs/RUGNUX_TUTORIAL.md` tell a user to
+type, on all 3600 images (360 deg, all 19 files), and holds 106 values, the same with and without a GPU.
+When a `blessed` value of it moves, the numbers in those three pages move too.
+
+| step | what runs | what it shows |
+|---|---|---|
+| `rot` | the master file and nothing else | as in the first set, and what 80 deg cannot show: the complete merge (99.7%, 12.7-fold), the space group with no alternative left, scaling over a full turn, the unmerged MTZ, the list of files the documentation promises |
+| `mr` | the same with the AlphaFold prediction | placed and refined in one run from the images; merge, decisions and files other than the model's are those of `rot` |
+| `model` | the same with the deposited model | the data accept it where it is, R-free is near the deposited 0.219; the merge is `rot`'s |
+
+Its `right` limits are the deposition's own statistics with a margin: 2.0 A (fitted resolution at least that),
+100% complete (at least 99%, though the merge goes to 1.56 A), multiplicity 13.2 (at least 12), CC1/2 0.999 (at least
+0.998), 25897 reflections (99% of them common), correlation 0.978 and R 0.115 with the deposited intensities, R-free
+0.219 (at most 0.25 with the deposited model, 0.32 for the refined prediction).
+
+Not in it, as the images beyond the first 800 add nothing to them: the wrong model, `--mode scale`, `--mode refine`
+from a file, stills, the command lines.
+
+Its tolerances: 9 GPU and 3 CPU runs (2 to 48 cores, Rocky Linux 8 and Ubuntu 24.04) gave the same `rot` in every
+number but two, which moved by their last digit (I/sigma 11.76 or 11.77, ISa 24.90 or 24.91). The refinement of the
+deposited model ends in another trial on the CPU, and in a third one there under Ubuntu (R-work 0.200 and 0.197 for the
+GPU's 0.205, bonds 0.007 and 0.006 A for 0.002 A), hence +-0.02 in its R-work, +-0.01 in its R-free and +-0.01 A.
+
+On 4 cores and one T4 the test takes about 5 min; on 4 cores without a GPU about 35 min (`--steps rot` 8 min), with a
+peak of 8 GB. `--extra` plants faults here as above. A fault in the later images alone (one image in ten empty in one
+of the 18 files, or the images from the 2000th on read one too early) changes no `right` limit and is found by the
+`blessed` ones.
 
 ### Stress: hunting crashes that do not reproduce
 

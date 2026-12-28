@@ -50,13 +50,13 @@ class Limits(unittest.TestCase):
         self.assertEqual(e2e.failed({"cli": [{"ok": False, "known_defect": "x"}]}), [])
         self.assertEqual(len(e2e.failed({"cli": [{"ok": False}]})), 1)
 
-    def test_the_manifest(self):
+    def test_the_manifests(self):
         """Every limit can fail: a tolerance above 0, a value that is there."""
-        man = e2e.load()
-        for name, step in man["steps"].items():
-            for spec in list(step["right"].values()) + list(step.get("blessed", {}).values()):
-                self.assertTrue({"min", "max"} & set(spec) or spec["value"] not in (None, ""), name)
-                self.assertGreater(spec.get("tol", 1), 0, name)
+        for which in e2e.SETS:
+            for name, step in e2e.load(which)["steps"].items():
+                for spec in list(step["right"].values()) + list(step.get("blessed", {}).values()):
+                    self.assertTrue({"min", "max"} & set(spec) or spec["value"] not in (None, ""), (which, name))
+                    self.assertGreater(spec.get("tol", 1), 0, (which, name))
 
 
 class Parity(unittest.TestCase):

@@ -6,7 +6,8 @@
 #
 # Fetches the files of e2e_data.md5 (or only those named), each checked against its md5: a file that is
 # there and right is kept, a broken download goes on where it stopped. CI runs it when its cache has no
-# data; the cache key is the hash of e2e_data.md5.
+# data; the cache key is the hash of e2e_data.md5. All 19 files (10.8 GB) serve both sets of the test;
+# the default one, the first 800 images, needs only the master file and data files 1-4 (2.4 GB).
 set -euo pipefail
 RECORD=https://zenodo.org/records/18652652/files      # PDB 9ZLO, doi:10.5281/zenodo.18652652
 LIST=$(cd "$(dirname "$0")" && pwd)/e2e_data.md5

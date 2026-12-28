@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 """The end-to-end test: one open-arm set (9zlo, its first 800 images) through the whole program, with
-every result held to a stated value (README, 'The end-to-end test').
+every result held to a stated value (README, 'The end-to-end test'). `--set full` is the second test: all
+3600 images, with the commands the documentation gives to users (e2e_full.json, e2e_full_reference.txt).
 
 e2e.json lists the steps: a rotation run that keeps its _process.h5, that file merged again, merged with
 the AlphaFold prediction and with a wrong model (--mode scale), the placed model refined, and the images
@@ -38,8 +39,7 @@ import score
 import timing
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MANIFEST = os.path.join(HERE, "e2e.json")
-REFERENCE = os.path.join(HERE, "e2e_reference.txt")
+SETS = ("800", "full")  # the default one first
 RESULTS = "e2e_results.json"
 
 SHELLS = 10             # equal-count resolution shells for a scale and a correlation of their own
@@ -51,8 +51,18 @@ PROVENANCE = nullmodel.PROVENANCE | {"INPUT_FILE", "OUTPUT_PREFIX", "GPU", "GPU_
 NUMBER = re.compile(r"[-+]?\d+\.?\d*(?:[eE][-+]?\d+)?")
 
 
-def load():
-    return json.load(open(MANIFEST))
+def file_of(which, name):
+    """A file of one of the two sets: e2e.json, e2e_full.json, e2e_reference.txt, ..."""
+    return os.path.join(HERE, ("e2e" if which == SETS[0] else "e2e_" + which) + name)
+
+
+def load(which=SETS[0]):
+    return json.load(open(file_of(which, ".json")))
+
+
+def set_of(run_dir):
+    """Which set a run directory holds; one from before there were two has the first."""
+    return json.load(open(os.path.join(run_dir, "manifest.json")))["options"].get("e2e_set", SETS[0])
 
 
 def rows(man, base, names, gpu):
@@ -61,7 +71,7 @@ def rows(man, base, names, gpu):
     if names:
         unknown = set(names) - set(man["steps"])
         if unknown:
-            raise SystemExit(f"no such step in e2e.json: {', '.join(sorted(unknown))}")
+            raise SystemExit(f"no such step in this set: {', '.join(sorted(unknown))}")
     out = []
     for name, step in man["steps"].items():
         if (name in names) if names else (gpu or not step.get("gpu_only")):
@@ -98,19 +108,30 @@ def agreement(hkl, i, hkl_ref, i_ref, cell):
     return len(x), round(float(np.mean(cc)), 4), round(float(misfit / x.sum()), 4)
 
 
-def reference():
-    a = np.loadtxt(REFERENCE)
+def reference(which):
+    a = np.loadtxt(file_of(which, "_reference.txt"))
     return a[:, :3].astype(int), a[:, 3], a[:, 4]
 
 
-def write_reference(mtz_path):
+def write_reference(which, mtz_path):
     _, hkl, i, s = merged(mtz_path)
     order = np.argsort(model_check.hkl_key(hkl))[::REFERENCE_EVERY]
-    with open(REFERENCE, "w") as fh:
+    with open(file_of(which, "_reference.txt"), "w") as fh:
         fh.write(f"# h k l I sigma: every {REFERENCE_EVERY}th reflection of the accepted merge of the e2e test "
                  "(battery.py e2e-bless)\n")
         for n in order:
             fh.write("%d %d %d %.2f %.2f\n" % (*hkl[n], i[n], s[n]))
+
+
+def unmerged(wd, hkl, i, s):
+    """(observations in p_unmerged.mtz, how far their weighted means are from the merge: 99% within, in sigma)."""
+    mtz = gemmi.read_mtz_file(os.path.join(wd, "p_unmerged.mtz"))
+    obs, w = (np.array(mtz.column_with_label(x), copy=False).astype(float) for x in ("I", "SIGI"))
+    w = w ** -2
+    _, first, n = np.unique(model_check.hkl_key(mtz.make_miller_array()), return_index=True, return_inverse=True)
+    mean = np.bincount(n, obs * w) / np.bincount(n, w)
+    a, b = common(hkl, mtz.make_miller_array()[first])
+    return len(obs), round(float(np.quantile(np.abs(mean[b] - i[a]) / s[a], 0.99)), 4)
 
 
 def file_problems(wd, rep):
@@ -185,6 +206,7 @@ def metrics(man, name, run_dir, results):
     rep = score.read_report(os.path.join(wd, "p_report.txt"))
     out = dict(rep, exit_code=row.get("exit_code"), crash=score.crash_note(row.get("exit_code"), wd) or "NONE")
     out["device"] = device(rep, row.get("cmd", ""), wd)
+    out["files"] = " ".join(sorted(f for f in os.listdir(wd) if f.startswith("p")))
     if name == "refine":
         return out
     out["battery_verdict"] = row.get("verdict")
@@ -201,8 +223,11 @@ def metrics(man, name, run_dir, results):
         sf = os.path.join(model_check.COMMITTED, man["set"] + "-sf.cif.gz")
         hkl_d, i_d, _, _ = depdata_check.deposited_intensities(sf, None, st.cell, st.find_spacegroup())[0]
         out["deposited_common"], out["deposited_cc"], out["deposited_r"] = agreement(hkl, i, hkl_d, i_d, st.cell)
-    if name == "rot" and os.path.exists(REFERENCE):
-        hkl_r, i_r, s_r = reference()
+    if os.path.exists(os.path.join(wd, "p_unmerged.mtz")):
+        n, out["unmerged_i_sigma"] = unmerged(wd, hkl, i, s)
+        out["unmerged_apart"] = n - int(rep["TOTAL_OBSERVATIONS"])
+    if name == "rot" and os.path.exists(file_of(set_of(run_dir), "_reference.txt")):
+        hkl_r, i_r, s_r = reference(set_of(run_dir))
         a, b = common(hkl, hkl_r)
         out["reference_missing"] = len(hkl_r) - len(a)
         if len(a):
@@ -223,14 +248,15 @@ def metrics(man, name, run_dir, results):
         out["keys_moved"] = " ".join(sorted(
             k for k in set(rep) & set(rep_rot) if rep[k] != rep_rot[k] and k not in PROVENANCE
             and k not in man["steps"][name]["own_keys"] and rep[k] != "NOT_MEASURED")) or "NONE"
-    if name in ("mr", "null"):
+    if name in ("mr", "null", "model"):
         # a model, right or wrong, changes nothing in the merge; null_verdict is the null benchmark's
-        pair = nullmodel.score_pair(step_dir(man, "remerge", run_dir), wd)
+        pair = nullmodel.score_pair(step_dir(man, man["steps"][name].get("merge_of", "remerge"), run_dir), wd)
         out["merge_differs"] = " ".join(pair["files_differ"]) or "NONE"
+        out["decisions_moved"] = " ".join(pair["decisions_moved"]) or "NONE"
         out["null_verdict"] = pair["reason"] or "NONE"
         out["model_files"] = " ".join(f for f in ("p_model.pdb", "p_maps.mtz")
                                       if os.path.exists(os.path.join(wd, f))) or "NONE"
-    if name == "mr" and os.path.exists(os.path.join(wd, "p_model.pdb")):
+    if name in ("mr", "model") and os.path.exists(os.path.join(wd, "p_model.pdb")):
         cc = timing.placement_cc(os.path.join(wd, "p_model.pdb"), model_check.deposition(man["set"], None)["xyz"])
         out["placement_cc"] = cc and round(cc[0], 3)
     return out
@@ -298,7 +324,7 @@ def check_step(step, got):
 
 def check_run(run_dir, results):
     """{step: [checks]} of the processing steps of a run directory; results are its rows."""
-    man = load()
+    man = load(set_of(run_dir))
     by_step = {r["set"].partition("_")[2]: r for r in results}
     return {name: check_step(step, metrics(man, name, run_dir, by_step))
             for name, step in man["steps"].items() if name in by_step}
@@ -346,10 +372,10 @@ def section(doc, checks):
 # ------------------------------------------------------------------ accepting new values
 
 def bless(run_dir, results):
-    """Write the values of a run into the `blessed` limits of e2e.json and its merge into
-    e2e_reference.txt. The tolerances and the `right` limits stay, and a run that breaks one of those is
+    """Write the values of a run into the `blessed` limits of its set's e2e.json and its merge into
+    e2e_reference.txt (e2e_full...). The tolerances and the `right` limits stay, and a run that breaks one of those is
     refused. Returns what changed."""
-    man = load()
+    man = load(set_of(run_dir))
     by_step = {r["set"].partition("_")[2]: r for r in results}
     wrong = [f"{name}: {c['check']} is {c['got']}, must be {c['want']}"
              for name, c in failed(check_run(run_dir, results)) if c["kind"] == "right"]
@@ -367,13 +393,13 @@ def bless(run_dir, results):
         for key in ("deposited_cc", "deposited_r"):
             if key in got:
                 out.append(f"{name}: {key} is now {got[key]}")
-    write_manifest(man)
+    write_manifest(set_of(run_dir), man)
     if "rot" in by_step:
-        write_reference(os.path.join(step_dir(man, "rot", run_dir), "p.mtz"))
+        write_reference(set_of(run_dir), os.path.join(step_dir(man, "rot", run_dir), "p.mtz"))
     return out
 
 
-def write_manifest(man):
+def write_manifest(which, man):
     """e2e.json with one limit per line, so that a diff of it reads value by value."""
     def block(d, indent):
         pad = " " * indent
@@ -385,8 +411,9 @@ def write_manifest(man):
                  for k, v in step.items()]
         steps.append(f"  {json.dumps(name)}: {{\n" + ",\n".join(parts) + "\n  }")
     head = "".join(f" {json.dumps(k)}: {json.dumps(v)},\n" for k, v in man.items() if k not in ("steps", "cli"))
-    head += ' "cli": [\n' + ",\n".join("  " + json.dumps(c) for c in man["cli"]) + "\n ],\n"
-    with open(MANIFEST, "w") as fh:
+    if "cli" in man:
+        head += ' "cli": [\n' + ",\n".join("  " + json.dumps(c) for c in man["cli"]) + "\n ],\n"
+    with open(file_of(which, ".json"), "w") as fh:
         fh.write("{\n" + head + ' "steps": {\n' + ",\n".join(steps) + "\n }\n}\n")
 
 
@@ -395,7 +422,9 @@ def write_manifest(man):
 def parity(run_a, run_b):
     """{step: [checks]}: the files of two runs of the same build held against each other, for every step
     both have. The limits are `parity` of e2e.json."""
-    man = load()
+    if set_of(run_a) != set_of(run_b):
+        raise SystemExit("the two runs are of different sets")
+    man = load(set_of(run_a))
     out = {}
     for name in man["steps"]:
         da, db = step_dir(man, name, run_a), step_dir(man, name, run_b)

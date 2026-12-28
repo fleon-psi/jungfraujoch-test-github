@@ -5,6 +5,7 @@
 
 #include <fstream>
 
+#include "../common/CUDAWrapper.h"
 #include "../receiver/JFJochReceiverTest.h"
 #include "MockCardOutput.h"
 #include "../writer/HDF5Objects.h"
@@ -17,6 +18,13 @@
 #include "../image_pusher/TCPStreamPusher.h"
 #include "../image_puller/TCPImagePuller.h"
 
+namespace {
+    // FFT is the GPU indexer; a machine without a GPU has the same algorithm as FFTW
+    IndexingAlgorithmEnum FFTIndexer() {
+        return get_gpu_count() == 0 ? IndexingAlgorithmEnum::FFTW : IndexingAlgorithmEnum::FFT;
+    }
+}
+
 TEST_CASE("JFJochIntegrationTest_ZMQ_crystal_spot_and_index", "[JFJochReceiver]") {
     Logger logger(Catch::getResultCapture().getCurrentTestName());
 
@@ -28,6 +36,7 @@ TEST_CASE("JFJochIntegrationTest_ZMQ_crystal_spot_and_index", "[JFJochReceiver]"
     experiment.ImagesPerTrigger(5).NumTriggers(1).UseInternalPacketGenerator(true).ImagesPerFile(2)
             .FilePrefix("crystal_test").JungfrauConvPhotonCnt(false).SetFileWriterFormat(FileWriterFormat::NXmxVDS).OverwriteExistingFiles(true)
             .DetectorDistance_mm(75).BeamY_pxl(1136).BeamX_pxl(1090).IncidentEnergy_keV(12.4)
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFBIDX)
             .SetUnitCell(UnitCell{.a = 36.9, .b = 78.95, .c = 78.95, .alpha =90, .beta = 90, .gamma = 90});
     experiment.SampleTemperature_K(123.0).RingCurrent_mA(115);
 
@@ -115,6 +124,7 @@ TEST_CASE("JFJochIntegrationTest_ZMQ_crystal_spot_and_index_GPUStills", "[JFJoch
     experiment.ImagesPerTrigger(5).NumTriggers(1).UseInternalPacketGenerator(true).ImagesPerFile(2)
             .FilePrefix("crystal_test_gpu_stills").JungfrauConvPhotonCnt(false).SetFileWriterFormat(FileWriterFormat::NXmxVDS).OverwriteExistingFiles(true)
             .DetectorDistance_mm(75).BeamY_pxl(1136).BeamX_pxl(1090).IncidentEnergy_keV(12.4)
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFBIDX)
             .SetUnitCell(UnitCell{.a = 36.9, .b = 78.95, .c = 78.95, .alpha =90, .beta = 90, .gamma = 90});
     experiment.SampleTemperature_K(123.0).RingCurrent_mA(115);
 
@@ -207,6 +217,7 @@ TEST_CASE("JFJochIntegrationTest_ZMQ_GPUStills_writer_down", "[JFJochReceiver]")
             .FilePrefix("crystal_test_gpu_stills_writer_down").JungfrauConvPhotonCnt(false)
             .SetFileWriterFormat(FileWriterFormat::NXmxVDS).OverwriteExistingFiles(true)
             .DetectorDistance_mm(75).BeamY_pxl(1136).BeamX_pxl(1090).IncidentEnergy_keV(12.4)
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFBIDX)
             .SetUnitCell(UnitCell{.a = 36.9, .b = 78.95, .c = 78.95, .alpha =90, .beta = 90, .gamma = 90});
 
     PixelMask pixel_mask(experiment);
@@ -251,6 +262,8 @@ TEST_CASE("JFJochIntegrationTest_ZMQ_GPUStills_writer_down", "[JFJochReceiver]")
 }
 
 TEST_CASE("JFJochIntegrationTest_GPUStills_GeometryRefinedOnModules", "[JFJochReceiver]") {
+    if (get_gpu_count() == 0)
+        SKIP("Needs a GPU: several minutes on the CPU");
     // 60 strong frames of an 8-module detector: the pre-pass refines the geometry on them and indexes them again at
     // the fit (live, the modules stay as given), so headers 2% apart in distance end at the same distance.
     Logger logger(Catch::getResultCapture().getCurrentTestName());
@@ -313,6 +326,8 @@ TEST_CASE("JFJochIntegrationTest_GPUStills_GeometryRefinedOnModules", "[JFJochRe
 }
 
 TEST_CASE("JFJochIntegrationTest_GPUStills_JungfrauGain", "[JFJochReceiver]") {
+    if (get_gpu_count() == 0)
+        SKIP("Needs a GPU: several minutes on the CPU");
     // X-ray frames converted at 1 keV per count rather than at the 12.4 keV of the photons: each photon is 12.4 counts,
     // and Rugnux Live analyses and merges them at that gain, as the same frames counted in photons.
     Logger logger(Catch::getResultCapture().getCurrentTestName());
@@ -394,6 +409,7 @@ TEST_CASE("JFJochIntegrationTest_GPUStills_cancel_during_prepass", "[JFJochRecei
     experiment.ImagesPerTrigger(30).NumTriggers(1).UseInternalPacketGenerator(false)
             .FilePrefix("gpu_stills_cancel").JungfrauConvPhotonCnt(false)
             .DetectorDistance_mm(75).BeamY_pxl(1136).BeamX_pxl(1090).IncidentEnergy_keV(12.4)
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFBIDX)
             .SetUnitCell(UnitCell{.a = 36.9, .b = 78.95, .c = 78.95, .alpha =90, .beta = 90, .gamma = 90});
 
     PixelMask pixel_mask(experiment);
@@ -435,6 +451,7 @@ TEST_CASE("JFJochIntegrationTest_ZMQ_crystal_spot_and_index_refinement", "[JFJoc
             .FilePrefix("crystal_test_refinement").JungfrauConvPhotonCnt(false).SetFileWriterFormat(
                     FileWriterFormat::NXmxVDS).OverwriteExistingFiles(true)
             .DetectorDistance_mm(75).BeamY_pxl(1136).BeamX_pxl(1090).IncidentEnergy_keV(12.4)
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFBIDX)
             .SetUnitCell(UnitCell{.a = 36.9, .b = 78.95, .c = 78.95, .alpha =90, .beta = 90, .gamma = 90})
             .GeomRefinementAlgorithm(GeomRefinementAlgorithmEnum::BeamCenter);
     experiment.SampleTemperature_K(123.0).RingCurrent_mA(115);
@@ -524,6 +541,7 @@ TEST_CASE("JFJochIntegrationTest_ZMQ_crystal_spot_and_index_refinement_tetragona
             .FilePrefix("crystal_test_refinement_tetragonal").JungfrauConvPhotonCnt(false).SetFileWriterFormat(
                     FileWriterFormat::NXmxVDS).OverwriteExistingFiles(true)
             .DetectorDistance_mm(75).BeamY_pxl(1136).BeamX_pxl(1090).IncidentEnergy_keV(12.4)
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFBIDX)
             .SetUnitCell(UnitCell{.a = 78.95, .b = 78.95, .c = 36.9, .alpha = 90, .beta = 90, .gamma = 90})
             .GeomRefinementAlgorithm(GeomRefinementAlgorithmEnum::BeamCenter)
             .SpaceGroupNumber(96);
@@ -613,6 +631,7 @@ TEST_CASE("JFJochIntegrationTest_ZMQ_crystal_spot_index_no_integration", "[JFJoc
     experiment.ImagesPerTrigger(5).NumTriggers(1).UseInternalPacketGenerator(true).ImagesPerFile(2)
             .FilePrefix("crystal_test").JungfrauConvPhotonCnt(false).SetFileWriterFormat(FileWriterFormat::NXmxVDS).OverwriteExistingFiles(true)
             .DetectorDistance_mm(75).BeamY_pxl(1136).BeamX_pxl(1090).IncidentEnergy_keV(12.4)
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFBIDX)
             .SetUnitCell(UnitCell{.a = 36.9, .b = 78.95, .c = 78.95, .alpha =90, .beta = 90, .gamma = 90});
     PixelMask pixel_mask(experiment);
 
@@ -709,6 +728,7 @@ TEST_CASE("JFJochIntegrationTest_ZMQ_crystal_spot_index_no_spots", "[JFJochRecei
     experiment.ImagesPerTrigger(5).NumTriggers(1).UseInternalPacketGenerator(true).ImagesPerFile(2)
             .FilePrefix("crystal_test").JungfrauConvPhotonCnt(false).SetFileWriterFormat(FileWriterFormat::NXmxVDS).OverwriteExistingFiles(true)
             .DetectorDistance_mm(75).BeamY_pxl(1136).BeamX_pxl(1090).IncidentEnergy_keV(12.4)
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFBIDX)
             .SetUnitCell(UnitCell{.a = 36.9, .b = 78.95, .c = 78.95, .alpha =90, .beta = 90, .gamma = 90});
     PixelMask pixel_mask(experiment);
 
@@ -782,6 +802,7 @@ TEST_CASE("JFJochIntegrationTest_ZMQ_crystal_azint_2d", "[JFJochReceiver]") {
     experiment.ImagesPerTrigger(5).NumTriggers(1).UseInternalPacketGenerator(true).ImagesPerFile(2)
             .FilePrefix("crystal_test_azim_2d").JungfrauConvPhotonCnt(false).SetFileWriterFormat(FileWriterFormat::NXmxVDS).OverwriteExistingFiles(true)
             .DetectorDistance_mm(75).BeamY_pxl(1136).BeamX_pxl(1090).IncidentEnergy_keV(12.4)
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFBIDX)
             .SetUnitCell(UnitCell{.a = 36.9, .b = 78.95, .c = 78.95, .alpha =90, .beta = 90, .gamma = 90});
     PixelMask pixel_mask(experiment);
 
@@ -858,7 +879,7 @@ TEST_CASE("JFJochIntegrationTest_ZMQ_crystal_spot_and_index_FFT", "[JFJochReceiv
             .FilePrefix("crystal_test_fft").JungfrauConvPhotonCnt(false).SetFileWriterFormat(FileWriterFormat::NXmxVDS)
             .OverwriteExistingFiles(true)
             .DetectorDistance_mm(75).BeamY_pxl(1136).BeamX_pxl(1090).IncidentEnergy_keV(12.4)
-            .IndexingAlgorithm(IndexingAlgorithmEnum::FFT);
+            .IndexingAlgorithm(FFTIndexer());
     PixelMask pixel_mask(experiment);
 
     // Load example image
@@ -1030,7 +1051,7 @@ TEST_CASE("JFJochIntegrationTest_ZMQ_crystal_spot_and_index_FFT_reference", "[JF
             .FilePrefix("crystal_test_fft_ref").JungfrauConvPhotonCnt(false).SetFileWriterFormat(FileWriterFormat::NXmxVDS)
             .OverwriteExistingFiles(true)
             .DetectorDistance_mm(75).BeamY_pxl(1136).BeamX_pxl(1090).IncidentEnergy_keV(12.4)
-            .IndexingAlgorithm(IndexingAlgorithmEnum::FFT)
+            .IndexingAlgorithm(FFTIndexer())
             .SetUnitCell(UnitCell{.a = 36.9, .b = 78.95, .c = 78.95, .alpha =90, .beta = 90, .gamma = 90});
     PixelMask pixel_mask(experiment);
 
@@ -1117,7 +1138,7 @@ TEST_CASE("JFJochIntegrationTest_ZMQ_crystal_spot_and_index_FFT_wrong_reference"
             .FilePrefix("crystal_test_fft_wrongref").JungfrauConvPhotonCnt(false).SetFileWriterFormat(FileWriterFormat::NXmxVDS)
             .OverwriteExistingFiles(true)
             .DetectorDistance_mm(75).BeamY_pxl(1136).BeamX_pxl(1090).IncidentEnergy_keV(12.4)
-            .IndexingAlgorithm(IndexingAlgorithmEnum::FFT)
+            .IndexingAlgorithm(FFTIndexer())
             .SetUnitCell(UnitCell{.a = 36.9, .b = 78.95, .c = 55.0, .alpha =90, .beta = 90, .gamma = 90});
     PixelMask pixel_mask(experiment);
 
@@ -1208,6 +1229,7 @@ TEST_CASE("JFJochIntegrationTest_ZMQ_crystal_spot_and_index_grid", "[JFJochRecei
 
     DiffractionExperiment experiment(DetJF4M());
     experiment.UseInternalPacketGenerator(true).ImagesPerFile(2).ImportDatasetSettings(dataset_settings)
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFBIDX)
             .FilePrefix("crystal_test_grid").JungfrauConvPhotonCnt(false)
             .SetFileWriterFormat(FileWriterFormat::NXmxVDS).OverwriteExistingFiles(true);
     PixelMask pixel_mask(experiment);
@@ -1310,6 +1332,7 @@ TEST_CASE("JFJochIntegrationTest_ZMQ_crystal_spot_and_index_32", "[JFJochReceive
     experiment.ImagesPerTrigger(5).NumTriggers(1).UseInternalPacketGenerator(true).ImagesPerFile(2)
             .FilePrefix("crystal_test_32").JungfrauConvPhotonCnt(false).SetFileWriterFormat(FileWriterFormat::NXmxLegacy).OverwriteExistingFiles(true)
             .DetectorDistance_mm(75).BeamY_pxl(1136).BeamX_pxl(1090).IncidentEnergy_keV(12.4).BitDepthImage(32).PixelSigned(true)
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFBIDX)
             .SetUnitCell(UnitCell{.a = 36.9, .b = 78.95, .c = 78.95, .alpha =90, .beta = 90, .gamma = 90});
     PixelMask pixel_mask(experiment);
 
@@ -1395,6 +1418,7 @@ TEST_CASE("JFJochIntegrationTest_ZMQ_crystal_spot_and_index_min_pix_2", "[JFJoch
             .FilePrefix("crystal_test_min_pix_2").JungfrauConvPhotonCnt(false).SetFileWriterFormat(
                     FileWriterFormat::NXmxVDS)
             .DetectorDistance_mm(75).BeamY_pxl(1136).BeamX_pxl(1090).IncidentEnergy_keV(12.4)
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFBIDX)
             .SetUnitCell(UnitCell{.a = 36.9, .b = 78.95, .c = 78.95, .alpha =90, .beta = 90, .gamma = 90})
             .PixelSigned(true);
     PixelMask pixel_mask(experiment);
@@ -1467,6 +1491,7 @@ TEST_CASE("GenerateResolutionMap") {
     experiment.ImagesPerTrigger(5).NumTriggers(1).UseInternalPacketGenerator(true)
             .FilePrefix("crystal_test").JungfrauConvPhotonCnt(false)
             .DetectorDistance_mm(75).BeamY_pxl(1136).BeamX_pxl(1090).IncidentEnergy_keV(12.4)
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFBIDX)
             .SetUnitCell(UnitCell{.a = 36.9, .b = 78.95, .c = 78.95, .alpha =90, .beta = 90, .gamma = 90});
 
     std::vector<float> spot_finder_resolution_map(experiment.GetModulesNum() * RAW_MODULE_SIZE, 1.0);
@@ -1497,6 +1522,7 @@ TEST_CASE("JFJochIntegrationTest_ZMQ_ROI", "[JFJochReceiver]") {
     experiment.ImagesPerTrigger(5).NumTriggers(1).UseInternalPacketGenerator(true)
             .FilePrefix("crystal_test_roi").JungfrauConvPhotonCnt(false)
             .DetectorDistance_mm(75).BeamY_pxl(1136).BeamX_pxl(1090).IncidentEnergy_keV(12.4)
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFBIDX)
             .SetUnitCell(UnitCell{.a = 36.9, .b = 78.95, .c = 78.95, .alpha =90, .beta = 90, .gamma = 90})
             .SetFileWriterFormat(FileWriterFormat::NXmxVDS).PixelSigned(true).OverwriteExistingFiles(true);
 
@@ -1870,6 +1896,7 @@ TEST_CASE("JFJochIntegrationTest_TCP_crystal_no_processing", "[JFJochReceiver]")
     experiment.ImagesPerTrigger(5).NumTriggers(1).UseInternalPacketGenerator(true).ImagesPerFile(2)
             .FilePrefix("crystal_test_tcp_no_processing").JungfrauConvPhotonCnt(false).SetFileWriterFormat(FileWriterFormat::NXmxVDS).OverwriteExistingFiles(true)
             .DetectorDistance_mm(75).BeamY_pxl(1136).BeamX_pxl(1090).IncidentEnergy_keV(12.4)
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFBIDX)
             .SetUnitCell(UnitCell{.a = 36.9, .b = 78.95, .c = 78.95, .alpha =90, .beta = 90, .gamma = 90});
     experiment.SampleTemperature_K(123.0).RingCurrent_mA(115);
 
@@ -1944,6 +1971,7 @@ TEST_CASE("JFJochIntegrationTest_TCP_crystal_spot_and_index", "[JFJochReceiver]"
     experiment.ImagesPerTrigger(5).NumTriggers(1).UseInternalPacketGenerator(true).ImagesPerFile(2)
             .FilePrefix("crystal_test_tcp").JungfrauConvPhotonCnt(false).SetFileWriterFormat(FileWriterFormat::NXmxVDS).OverwriteExistingFiles(true)
             .DetectorDistance_mm(75).BeamY_pxl(1136).BeamX_pxl(1090).IncidentEnergy_keV(12.4)
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFBIDX)
             .SetUnitCell(UnitCell{.a = 36.9, .b = 78.95, .c = 78.95, .alpha =90, .beta = 90, .gamma = 90});
     experiment.SampleTemperature_K(123.0).RingCurrent_mA(115);
 
@@ -2024,6 +2052,7 @@ TEST_CASE("JFJochIntegrationTest_TCP_calibration", "[JFJochReceiver]") {
     experiment.ImagesPerTrigger(5).NumTriggers(1).UseInternalPacketGenerator(true).ImagesPerFile(2).SaveCalibration(true)
             .FilePrefix("calib_integration_test").JungfrauConvPhotonCnt(true).SetFileWriterFormat(FileWriterFormat::NXmxVDS).OverwriteExistingFiles(true)
             .DetectorDistance_mm(75).BeamY_pxl(1136).BeamX_pxl(1090).IncidentEnergy_keV(12.4)
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFBIDX)
             .SetUnitCell(UnitCell{.a = 36.9, .b = 78.95, .c = 78.95, .alpha =90, .beta = 90, .gamma = 90});
     experiment.SampleTemperature_K(123.0).RingCurrent_mA(115);
 
@@ -2081,6 +2110,7 @@ TEST_CASE("JFJochIntegrationTest_TCP_crystal_spot_and_index_single_file", "[JFJo
     experiment.ImagesPerTrigger(5).NumTriggers(1).UseInternalPacketGenerator(true).ImagesPerFile(2)
             .FilePrefix("crystal_test_tcp_single_file").JungfrauConvPhotonCnt(false).SetFileWriterFormat(FileWriterFormat::NXmxIntegrated).OverwriteExistingFiles(true)
             .DetectorDistance_mm(75).BeamY_pxl(1136).BeamX_pxl(1090).IncidentEnergy_keV(12.4)
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFBIDX)
             .SetUnitCell(UnitCell{.a = 36.9, .b = 78.95, .c = 78.95, .alpha =90, .beta = 90, .gamma = 90});
     experiment.SampleTemperature_K(123.0).RingCurrent_mA(115);
 

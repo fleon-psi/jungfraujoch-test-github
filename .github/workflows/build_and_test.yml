@@ -659,10 +659,18 @@ jobs:
         echo "::error title=errors::$(grep -aE 'error|Error|ERROR|FAILED|fatal|not found' "$RUNNER_TEMP/step.log" | tail -n 25 | enc)"
         df -h . | tail -1
   rugnux-9zlo:
-    name: test:rugnux:9zlo
+    name: test:rugnux:9zlo:${{ matrix.set }}
     needs: linux
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - set: 800
+          files: ASP0887_09_0114_master.h5 ASP0887_09_0114_data_000001.h5 ASP0887_09_0114_data_000002.h5 ASP0887_09_0114_data_000003.h5 ASP0887_09_0114_data_000004.h5
+        - set: full
+          options: --set full
     steps:
     - uses: actions/checkout@v7
     - uses: actions/download-artifact@v8
@@ -672,11 +680,11 @@ jobs:
     - uses: actions/cache@v6
       with:
         path: tools/battery/e2e_data/open/9zlo
-        key: 9zlo-${{ hashFiles('tools/battery/e2e_data.md5') }}
+        key: 9zlo-${{ matrix.set }}-${{ hashFiles('tools/battery/e2e_data.md5') }}
     - name: Images from Zenodo
       run: |
         exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
-        tools/battery/e2e_fetch.sh tools/battery/e2e_data/open/9zlo
+        tools/battery/e2e_fetch.sh tools/battery/e2e_data/open/9zlo ${{ matrix.files }}
     - name: Run and check
       run: |
         exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
@@ -684,7 +692,7 @@ jobs:
         tar xzf packages/rugnux-*.tgz -C program
         python3 -m venv venv
         venv/bin/pip install --quiet gemmi numpy h5py
-        venv/bin/python tools/battery/battery.py --site tools/battery/site.e2e.json e2e --rugnux "$(find "$PWD/program" -name rugnux -type f)" --extra=--no-gpu
+        venv/bin/python tools/battery/battery.py --site tools/battery/site.e2e.json e2e --rugnux "$(find "$PWD/program" -name rugnux -type f)" --extra=--no-gpu ${{ matrix.options }}
     - name: Report
       if: always()
       run: |

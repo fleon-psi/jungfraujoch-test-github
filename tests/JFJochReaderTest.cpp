@@ -943,7 +943,7 @@ TEST_CASE("JFJochReader_DataI16", "[HDF5][Full][portable]") {
 
     x.FilePrefix("test09").ImagesPerTrigger(4).OverwriteExistingFiles(true);
     x.BitDepthImage(16).ImagesPerFile(1).SetFileWriterFormat(FileWriterFormat::NXmxVDS).PixelSigned(true)
-            .IndexingAlgorithm(IndexingAlgorithmEnum::FFT);
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFTW);
     x.Compression(CompressionAlgorithm::NO_COMPRESSION);
 
     std::vector<int16_t> image(x.GetPixelsNum());
@@ -1080,7 +1080,7 @@ TEST_CASE("JFJochReader_DataI16_OldMasterFormat", "[HDF5][Full]") {
 
     x.FilePrefix("test15").ImagesPerTrigger(4).OverwriteExistingFiles(true);
     x.BitDepthImage(16).ImagesPerFile(1).SetFileWriterFormat(FileWriterFormat::NXmxLegacy).PixelSigned(true)
-            .IndexingAlgorithm(IndexingAlgorithmEnum::FFT);
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFTW);
     x.Compression(CompressionAlgorithm::NO_COMPRESSION);
 
     std::vector<int16_t> image(x.GetPixelsNum());
@@ -1157,7 +1157,7 @@ TEST_CASE("JFJochReader_DataU16", "[HDF5][Full][portable]") {
 
     x.FilePrefix("test10").ImagesPerTrigger(4).OverwriteExistingFiles(true);
     x.BitDepthImage(16).ImagesPerFile(1).SetFileWriterFormat(FileWriterFormat::NXmxVDS).PixelSigned(false)
-            .IndexingAlgorithm(IndexingAlgorithmEnum::FFT);
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFTW);
     x.Compression(CompressionAlgorithm::NO_COMPRESSION);
 
     std::vector<uint16_t> image(x.GetPixelsNum());
@@ -1731,7 +1731,7 @@ TEST_CASE("JFJochReader_NiggliClass", "[HDF5][Full]") {
     DiffractionExperiment x(DetJF(1));
     x.FilePrefix("test95").ImagesPerTrigger(4).OverwriteExistingFiles(true);
     x.BitDepthImage(16).ImagesPerFile(1).SetFileWriterFormat(FileWriterFormat::NXmxLegacy).PixelSigned(true)
-            .IndexingAlgorithm(IndexingAlgorithmEnum::FFT);
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFTW);
     x.Compression(CompressionAlgorithm::NO_COMPRESSION);
 
     std::vector<int16_t> image(x.GetPixelsNum());
@@ -1803,7 +1803,7 @@ TEST_CASE("JFJochReader_NiggliClass_VDS", "[HDF5][Full]") {
     DiffractionExperiment x(DetJF(1));
     x.FilePrefix("test95").ImagesPerTrigger(4).OverwriteExistingFiles(true);
     x.BitDepthImage(16).ImagesPerFile(1).SetFileWriterFormat(FileWriterFormat::NXmxVDS).PixelSigned(true)
-            .IndexingAlgorithm(IndexingAlgorithmEnum::FFT);
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFTW);
     x.Compression(CompressionAlgorithm::NO_COMPRESSION);
 
     std::vector<int16_t> image(x.GetPixelsNum());
@@ -1883,7 +1883,7 @@ TEST_CASE("JFJochReader_MissingEntries", "[HDF5][Full]") {
     DiffractionExperiment x(DetJF(1));
     x.FilePrefix("test96").ImagesPerTrigger(4).OverwriteExistingFiles(true);
     x.BitDepthImage(16).ImagesPerFile(10).SetFileWriterFormat(FileWriterFormat::NXmxLegacy).PixelSigned(true)
-            .IndexingAlgorithm(IndexingAlgorithmEnum::FFT);
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFTW);
     x.Compression(CompressionAlgorithm::NO_COMPRESSION);
 
     std::vector<int16_t> image(x.GetPixelsNum());
@@ -1959,7 +1959,7 @@ TEST_CASE("JFJochReader_Spots_OldMasterFormat", "[HDF5][Full]") {
 
     x.FilePrefix("test40").ImagesPerTrigger(4).OverwriteExistingFiles(true);
     x.BitDepthImage(16).ImagesPerFile(1).SetFileWriterFormat(FileWriterFormat::NXmxLegacy).PixelSigned(true)
-            .IndexingAlgorithm(IndexingAlgorithmEnum::FFT);
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFTW);
     x.Compression(CompressionAlgorithm::NO_COMPRESSION);
 
     std::vector<int16_t> image(x.GetPixelsNum());
@@ -2056,7 +2056,7 @@ TEST_CASE("JFJochReader_Spots_VDS", "[HDF5][Full]") {
 
     x.FilePrefix("test41").ImagesPerTrigger(4).OverwriteExistingFiles(true);
     x.BitDepthImage(16).ImagesPerFile(1).SetFileWriterFormat(FileWriterFormat::NXmxLegacy).PixelSigned(true)
-            .IndexingAlgorithm(IndexingAlgorithmEnum::FFT);
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFTW);
     x.Compression(CompressionAlgorithm::NO_COMPRESSION);
 
     std::vector<int16_t> image(x.GetPixelsNum());
@@ -2500,7 +2500,7 @@ TEST_CASE("JFJochReader_GetRawImage_NXmxLegacy", "[HDF5][Full][portable]") {
 
     x.FilePrefix("test_read_raw_image").ImagesPerTrigger(4).OverwriteExistingFiles(true);
     x.BitDepthImage(16).ImagesPerFile(2).SetFileWriterFormat(FileWriterFormat::NXmxLegacy).PixelSigned(true)
-            .IndexingAlgorithm(IndexingAlgorithmEnum::FFT);
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFTW);
     x.Compression(CompressionAlgorithm::BSHUF_ZSTD);
 
     std::vector<int16_t> image(x.GetPixelsNum());
@@ -2620,7 +2620,7 @@ TEST_CASE("JFJochReader_GetRawImage_VDS", "[HDF5][Full][portable]") {
 
     x.FilePrefix("test_read_raw_image").ImagesPerTrigger(4).OverwriteExistingFiles(true);
     x.BitDepthImage(16).ImagesPerFile(2).SetFileWriterFormat(FileWriterFormat::NXmxVDS).PixelSigned(true)
-            .IndexingAlgorithm(IndexingAlgorithmEnum::FFT);
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFTW);
     x.Compression(CompressionAlgorithm::BSHUF_ZSTD);
 
     std::vector<int16_t> image(x.GetPixelsNum());
@@ -2764,7 +2764,7 @@ TEST_CASE("JFJochReader_GetRawImage_Integrated", "[HDF5][Full][portable]") {
 
     x.FilePrefix("test_read_raw_image").ImagesPerTrigger(4).OverwriteExistingFiles(true);
     x.BitDepthImage(16).ImagesPerFile(2).SetFileWriterFormat(FileWriterFormat::NXmxIntegrated).PixelSigned(true)
-            .IndexingAlgorithm(IndexingAlgorithmEnum::FFT);
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFTW);
     x.Compression(CompressionAlgorithm::BSHUF_ZSTD);
 
     std::vector<int16_t> image(x.GetPixelsNum());
@@ -3283,7 +3283,7 @@ TEST_CASE("JFJochReader_ReadReflections_VDS", "[HDF5][Full]") {
      .BitDepthImage(16)
      .PixelSigned(true)
      .SetFileWriterFormat(FileWriterFormat::NXmxVDS)
-     .IndexingAlgorithm(IndexingAlgorithmEnum::FFT)
+     .IndexingAlgorithm(IndexingAlgorithmEnum::FFTW)
      .Compression(CompressionAlgorithm::NO_COMPRESSION);
 
     std::vector<int16_t> image(x.GetPixelsNum(), 0);
@@ -3386,7 +3386,7 @@ TEST_CASE("JFJochReader_ReadReflections_Table", "[HDF5][Full]") {
      .BitDepthImage(16)
      .PixelSigned(true)
      .SetFileWriterFormat(FileWriterFormat::NXmxIntegrated)
-     .IndexingAlgorithm(IndexingAlgorithmEnum::FFT)
+     .IndexingAlgorithm(IndexingAlgorithmEnum::FFTW)
      .Compression(CompressionAlgorithm::NO_COMPRESSION);
 
     std::vector<int16_t> image(x.GetPixelsNum(), 0);
@@ -3512,7 +3512,7 @@ static void WriteMultiFileReflections(const std::string &prefix, FileWriterForma
      .BitDepthImage(16)
      .PixelSigned(true)
      .SetFileWriterFormat(format)
-     .IndexingAlgorithm(IndexingAlgorithmEnum::FFT)
+     .IndexingAlgorithm(IndexingAlgorithmEnum::FFTW)
      .Compression(CompressionAlgorithm::NO_COMPRESSION);
 
     std::vector<int16_t> image(x.GetPixelsNum(), 0);
@@ -3721,7 +3721,7 @@ TEST_CASE("JFJochReader_ReadReflections_Reindex", "[HDF5][Full]") {
      .BitDepthImage(16)
      .PixelSigned(true)
      .SetFileWriterFormat(FileWriterFormat::NXmxVDS)
-     .IndexingAlgorithm(IndexingAlgorithmEnum::FFT)
+     .IndexingAlgorithm(IndexingAlgorithmEnum::FFTW)
      .Compression(CompressionAlgorithm::NO_COMPRESSION);
 
     // hkl_cell = M . hkl_written, det 2 - the size of step a primitive-to-centred re-seat takes.
@@ -4091,7 +4091,7 @@ TEST_CASE("JFJochReader_ReadSpots_Legacy", "[HDF5][Full]") {
      .BitDepthImage(16)
      .PixelSigned(true)
      .SetFileWriterFormat(FileWriterFormat::NXmxLegacy)
-     .IndexingAlgorithm(IndexingAlgorithmEnum::FFT)
+     .IndexingAlgorithm(IndexingAlgorithmEnum::FFTW)
      .Compression(CompressionAlgorithm::NO_COMPRESSION);
 
     std::vector<int16_t> image(x.GetPixelsNum(), 0);
@@ -4159,7 +4159,7 @@ TEST_CASE("JFJochReader_ReadSpots_VDS", "[HDF5][Full]") {
      .BitDepthImage(16)
      .PixelSigned(true)
      .SetFileWriterFormat(FileWriterFormat::NXmxVDS)
-     .IndexingAlgorithm(IndexingAlgorithmEnum::FFT)
+     .IndexingAlgorithm(IndexingAlgorithmEnum::FFTW)
      .Compression(CompressionAlgorithm::NO_COMPRESSION);
 
     std::vector<int16_t> image(x.GetPixelsNum(), 0);
@@ -4223,7 +4223,7 @@ TEST_CASE("JFJochReader_ReadSpots_VDS", "[HDF5][Full]") {
          .BitDepthImage(16)
          .PixelSigned(true)
          .SetFileWriterFormat(FileWriterFormat::NXmxVDS)
-         .IndexingAlgorithm(IndexingAlgorithmEnum::FFT)
+         .IndexingAlgorithm(IndexingAlgorithmEnum::FFTW)
          .Compression(CompressionAlgorithm::NO_COMPRESSION);
 
         {
@@ -4281,7 +4281,7 @@ TEST_CASE("JFJochReader_ReadAllSpots_VDS", "[HDF5][Full]") {
      .BitDepthImage(16)
      .PixelSigned(true)
      .SetFileWriterFormat(FileWriterFormat::NXmxVDS)
-     .IndexingAlgorithm(IndexingAlgorithmEnum::FFT)
+     .IndexingAlgorithm(IndexingAlgorithmEnum::FFTW)
      .Compression(CompressionAlgorithm::NO_COMPRESSION);
 
     std::vector<int16_t> image(x.GetPixelsNum(), 0);
@@ -4356,7 +4356,7 @@ TEST_CASE("JFJochReader_ReadSpots_Integrated", "[HDF5][Full]") {
      .BitDepthImage(16)
      .PixelSigned(true)
      .SetFileWriterFormat(FileWriterFormat::NXmxIntegrated)
-     .IndexingAlgorithm(IndexingAlgorithmEnum::FFT)
+     .IndexingAlgorithm(IndexingAlgorithmEnum::FFTW)
      .Compression(CompressionAlgorithm::NO_COMPRESSION);
 
     std::vector<int16_t> image(x.GetPixelsNum(), 0);
@@ -4414,7 +4414,7 @@ TEST_CASE("JFJochReader_ReadSpots_Integrated", "[HDF5][Full]") {
          .BitDepthImage(16)
          .PixelSigned(true)
          .SetFileWriterFormat(FileWriterFormat::NXmxIntegrated)
-         .IndexingAlgorithm(IndexingAlgorithmEnum::FFT)
+         .IndexingAlgorithm(IndexingAlgorithmEnum::FFTW)
          .Compression(CompressionAlgorithm::NO_COMPRESSION);
 
         {
@@ -7131,7 +7131,7 @@ TEST_CASE("JFJochReader_PanelId", "[HDF5][PanelId]") {
     DiffractionExperiment x(DetJF(1));
     x.FilePrefix("test_panel_id").ImagesPerTrigger(2).ImagesPerFile(10).OverwriteExistingFiles(true)
             .BitDepthImage(16).PixelSigned(true).SetFileWriterFormat(format)
-            .IndexingAlgorithm(IndexingAlgorithmEnum::FFT).Compression(CompressionAlgorithm::NO_COMPRESSION);
+            .IndexingAlgorithm(IndexingAlgorithmEnum::FFTW).Compression(CompressionAlgorithm::NO_COMPRESSION);
     if (panels)
         x.Modules(DetectorModules({DetectorModule::AsImaged(0, 0, x.GetXPixelsNum(), x.GetYPixelsNum() / 2),
                                    DetectorModule::AsImaged(0, x.GetYPixelsNum() / 2, x.GetXPixelsNum(),
