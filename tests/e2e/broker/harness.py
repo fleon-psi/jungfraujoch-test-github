@@ -41,10 +41,18 @@ def known_defect(reason):
     return pytest.mark.xfail(reason=reason, raises=AssertionError, strict=True)
 
 
+ports_given = set()
+
+
 def free_port():
-    with socket.socket() as s:
-        s.bind((HOST, 0))
-        return s.getsockname()[1]
+    """A port nobody listens on, never the same one twice: the system may offer one again before it is used."""
+    while True:
+        with socket.socket() as s:
+            s.bind((HOST, 0))
+            port = s.getsockname()[1]
+        if port not in ports_given:
+            ports_given.add(port)
+            return port
 
 
 def wait_for(condition, what, timeout=10):

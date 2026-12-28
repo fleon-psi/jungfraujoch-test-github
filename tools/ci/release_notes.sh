@@ -1,7 +1,7 @@
 #!/bin/bash
 # The text of a GitHub release: which file is for whom, then the version's entry of the changelog.
 # release_notes.sh <version> <address of the repository> <directory with the files>
-# Fails if a file the text links to is not among them.
+# Fails if a file the text links to is not among them, but for those for macOS, which are added by hand.
 set -euo pipefail
 version=$1
 url=$2/releases/download/$version
@@ -9,7 +9,7 @@ files=$3
 
 # link <text> <file name>
 link() {
-    if [[ -z $(find "$files" -name "$2") ]]; then echo "release_notes.sh: no $2" >&2; exit 1; fi
+    if [[ $2 != *-macos-* && -z $(find "$files" -name "$2") ]]; then echo "release_notes.sh: no $2" >&2; exit 1; fi
     link="[$1]($url/$2)"
 }
 

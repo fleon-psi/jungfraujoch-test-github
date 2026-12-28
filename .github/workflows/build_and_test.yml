@@ -353,7 +353,9 @@ jobs:
         df -h . | tail -1
   macos:
     name: build:macos-arm64
-    needs: prerequisites
+    needs:
+    - prerequisites
+    - dataset
     runs-on: macos-latest
     timeout-minutes: 170
     steps:
@@ -389,6 +391,17 @@ jobs:
         cd build
         cpack
         ls -l *.dmg *.tgz
+    - uses: actions/download-artifact@v8
+      with:
+        name: dataset
+        path: data
+    - name: Run rugnux
+      run: |
+        exec > >(tee -a "$RUNNER_TEMP/step.log") 2>&1
+        mkdir program
+        tar xzf build/rugnux-*.tgz -C program
+        "$(find program -name rugnux -type f)" -o result data/rotation_master.h5 | tee output.txt
+        grep -E 'Space group +P 4[13] 21 2' output.txt
     - uses: actions/upload-artifact@v7
       with:
         name: macos
@@ -766,7 +779,6 @@ jobs:
     - linux
     - linux-aarch64
     - windows
-    - macos
     - dataset
     if: ${{ !cancelled() }}
     runs-on: ${{ matrix.runner }}
@@ -780,9 +792,6 @@ jobs:
           archive: tgz
         - artifact: linux-aarch64
           runner: ubuntu-24.04-arm
-          archive: tgz
-        - artifact: macos
-          runner: macos-latest
           archive: tgz
         - artifact: windows
           runner: windows-latest
