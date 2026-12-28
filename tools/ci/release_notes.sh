@@ -22,8 +22,8 @@ link .zip "rugnux-$version-win64-cuda13.zip";               rugnux_windows=$link
 link .tgz "rugnux-$version-macos-arm64-cpu.tgz";            rugnux_macos=$link
 link .rpm "rugnux-$version-1.el8.x86_64.rpm";               rugnux_rpm=$link
 link .deb "rugnux_${version}_amd64.deb";                    rugnux_deb=$link
-link .tgz "rugnux-$version-linux-x86_64-cuda12.tgz";       rugnux_x86=$link
-link .tgz "rugnux-$version-linux-aarch64-cuda12.tgz";      rugnux_arm=$link
+link .tgz "rugnux-$version-linux-x86_64-cuda12.tgz";        rugnux_x86=$link
+link .tgz "rugnux-$version-linux-aarch64-cuda12.tgz";       rugnux_arm=$link
 link .rpm "jfjoch-$version-1.el8.x86_64.rpm";               server_rpm=$link
 link .deb "jfjoch_${version}_amd64.deb";                    server_deb=$link
 link .rpm "jfjoch-writer-$version-1.el8.x86_64.rpm";        writer_rpm=$link
@@ -41,10 +41,10 @@ cat <<END
 |---|---|---|
 | Windows | $viewer_windows | $rugnux_windows |
 | macOS (Apple Silicon) | $viewer_macos | $rugnux_macos |
-| Linux x86-64, any distribution | $viewer_tgz | $rugnux_x86 |
-| Linux ARM64, any distribution | | $rugnux_arm |
-| Red Hat, Rocky, Alma | $viewer_rpm | $rugnux_rpm |
-| Debian, Ubuntu | $viewer_deb | $rugnux_deb |
+| Linux x86-64, generic | $viewer_tgz | $rugnux_x86 |
+| Linux ARM64, generic | | $rugnux_arm |
+| Red Hat, Rocky, Alma (x86-64) | $viewer_rpm | $rugnux_rpm |
+| Debian, Ubuntu (x86-64) | $viewer_deb | $rugnux_deb |
 
 XDS plugin to read HDF5 files, Linux x86-64: $xds_tgz
 
